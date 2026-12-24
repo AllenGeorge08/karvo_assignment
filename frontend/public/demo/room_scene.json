@@ -1,0 +1,40 @@
+{
+  "room_id": "demo-room",
+  "dimensions": {
+    "width": {
+      "value_m": 3.048,
+      "source": "user_measured",
+      "note": null
+    },
+    "length": {
+      "value_m": 6.096,
+      "source": "user_measured",
+      "note": null
+    },
+    "height": {
+      "value_m": 2.4384,
+      "source": "user_measured",
+      "note": null
+    }
+  },
+  "reference_measurement": null,
+  "wall_textures": {},
+  "glb": {
+    "relative_path": "scene/room.glb",
+    "url": "/api/rooms/demo-room/glb"
+  },
+  "glb_size_bytes": 4996,
+  "generated_at": "2026-12-24T12:43:33.557138Z",
+  "warnings": [
+    {
+      "code": "UNLABELED_WALL_CANDIDATES_IGNORED",
+      "message": "Ignored 12 wall candidate(s) without an explicit wall orientation; orientations are not fabricated.",
+      "stage": "scene"
+    },
+    {
+      "code": "TEXTURE_FALLBACK_USED",
+      "message": "Neutral materials used for surfaces without explicit textures: floor, ceiling, wall_x_min, wall_x_max, wall_z_min, wall_z_max",
+      "stage": "scene"
+    }
+  ]
+}

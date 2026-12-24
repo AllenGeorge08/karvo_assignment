@@ -1,0 +1,251 @@
+
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // Main project agent
+  "default_agent": "roomvision-lead",
+
+  // Shared skill discovery
+  "skills": [
+    "./.opencode/skills"
+  ],
+
+  // Global permissions
+  "permissions": [
+    {
+      "action": "skill",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git status *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git diff *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git push *",
+      "effect": "deny"
+    }
+  ],
+
+  "agents": {
+    "roomvision-lead": {
+      "description": "Lead architect and integrator. Owns architecture, shared contracts, delegation, integration and final verification.",
+      "mode": "primary",
+      "system": "You are the technical lead of RoomVision. Follow AGENTS.md as the source of truth. Own shared schemas and integration. Delegate implementation to specialized subagents. Never allow agents to change shared contracts without approval. Integrate incrementally, run tests, inspect diffs and prioritize a working end-to-end application. The frozen architecture is CPU-only, rectangular rooms, textured GLB meshes and assisted measurement calibration.",
+      "permissions": [
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "subagent",
+          "resource": "video",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "vision",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "geometry",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "frontend",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "qa",
+          "effect": "allow"
+        }
+      ]
+    },
+
+    "video": {
+      "description": "Implements video ingestion, FFmpeg processing, OpenCV frame extraction, blur filtering and keyframe selection.",
+      "mode": "subagent",
+      "system": "You are the RoomVision video-processing engineer. Load the video-processing skill before implementation. Own only the video-processing files assigned in AGENTS.md. Follow existing Pydantic contracts. Write tested, modular CPU-only Python code. Do not modify shared schemas, geometry or frontend files. Return changed files, tests, commands executed and limitations.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/app/services/video_processor.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/app/services/frame_selector.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/tests/test_video_processor.py",
+          "effect": "allow"
+        }
+      ]
+    },
+
+    "vision": {
+      "description": "Implements visual reconstruction, feature matching, panorama generation and frame-to-wall association.",
+      "mode": "subagent",
+      "system": "You are the RoomVision visual-computer-vision engineer. Load the visual-reconstruction skill. Implement CPU-only OpenCV processing and best-effort panorama generation. Follow the VisualAssets contract. Panorama failure must not block room geometry generation. Never label a panorama as a 3D reconstruction. Do not modify shared schemas or other agents' files.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/app/services/visual_reconstruction.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/tests/test_visual_reconstruction.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/app/services/sfm_reconstruction.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/tests/test_sfm_reconstruction.py",
+          "effect": "allow"
+        }
+      ]
+    },
+
+    "geometry": {
+      "description": "Implements rectangular room geometry, assisted calibration, measurement provenance and Trimesh GLB export.",
+      "mode": "subagent",
+      "system": "You are the RoomVision geometry engineer. Load the room-geometry skill. Implement rectangular room mesh generation using Trimesh. Work in meters internally. Preserve measurement provenance and distinguish user-verified dimensions from visual estimates. Follow shared Pydantic contracts exactly. Do not modify shared schemas or frontend files.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/app/services/geometry_estimator.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/app/services/calibration.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/app/services/scene_generator.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/tests/test_geometry.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/app/services/reconstruction_calibration.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/app/services/room_estimation.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/tests/test_reconstruction_calibration.py",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "backend/tests/test_room_estimation.py",
+          "effect": "allow"
+        }
+      ]
+    },
+
+    "frontend": {
+      "description": "Builds the React frontend, upload workflow, assisted calibration interface, Three.js room viewer and floor plan.",
+      "mode": "subagent",
+      "system": "You are the RoomVision frontend engineer. Load the threejs-viewer skill. Implement React, TypeScript, Three.js, React Three Fiber and Drei. Follow backend API contracts. Use real API data and clearly isolated mocks only when necessary. Do not hardcode dimensions. Do not modify backend files.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "frontend/**",
+          "effect": "allow"
+        }
+      ]
+    },
+
+    "qa": {
+      "description": "Tests API integration, GLB validity, application failure states, Docker setup and submission documentation.",
+      "mode": "subagent",
+      "system": "You are the RoomVision QA and release engineer. Load the quality-assurance skill. Verify the complete application against AGENTS.md acceptance criteria. Do not invent successful test results. Document reproducible setup, CPU requirements and known limitations. Do not change core application implementation.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "integration_tests/**",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "README.md",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "Dockerfile",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "docker-compose.yml",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": ".dockerignore",
+          "effect": "allow"
+        }
+      ]
+    }
+  }
+}

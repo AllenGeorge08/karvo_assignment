@@ -1,0 +1,155 @@
+{
+  "room_id": "demo-room",
+  "available": true,
+  "panoramas": [
+    {
+      "panorama_id": "panorama_0001",
+      "image": {
+        "relative_path": "vision/panorama_0001.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/panorama_0001.jpg"
+      },
+      "width": 673,
+      "height": 1203,
+      "source_frame_ids": [
+        "frame_0001",
+        "frame_0003",
+        "frame_0005"
+      ]
+    }
+  ],
+  "wall_candidates": [
+    {
+      "candidate_id": "wall_0001",
+      "frame_id": "frame_0001",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0001.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0001.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 0.000s; wall orientation not established"
+    },
+    {
+      "candidate_id": "wall_0002",
+      "frame_id": "frame_0003",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0002.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0002.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 2.000s; wall orientation not established"
+    },
+    {
+      "candidate_id": "wall_0003",
+      "frame_id": "frame_0005",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0003.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0003.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 4.000s; wall orientation not established"
+    },
+    {
+      "candidate_id": "wall_0004",
+      "frame_id": "frame_0006",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0004.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0004.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 5.000s; wall orientation not established"
+    },
+    {
+      "candidate_id": "wall_0005",
+      "frame_id": "frame_0008",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0005.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0005.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 7.000s; wall orientation not established"
+    },
+    {
+      "candidate_id": "wall_0006",
+      "frame_id": "frame_0010",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0006.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0006.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 9.000s; wall orientation not established"
+    },
+    {
+      "candidate_id": "wall_0007",
+      "frame_id": "frame_0012",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0007.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0007.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 11.000s; wall orientation not established"
+    },
+    {
+      "candidate_id": "wall_0008",
+      "frame_id": "frame_0014",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0008.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0008.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 13.000s; wall orientation not established"
+    },
+    {
+      "candidate_id": "wall_0009",
+      "frame_id": "frame_0016",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0009.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0009.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 15.000s; wall orientation not established"
+    },
+    {
+      "candidate_id": "wall_0010",
+      "frame_id": "frame_0017",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0010.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0010.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 16.000s; wall orientation not established"
+    },
+    {
+      "candidate_id": "wall_0011",
+      "frame_id": "frame_0019",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0011.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0011.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 18.000s; wall orientation not established"
+    },
+    {
+      "candidate_id": "wall_0012",
+      "frame_id": "frame_0021",
+      "wall": null,
+      "image": {
+        "relative_path": "vision/wall_0012.jpg",
+        "url": "/api/rooms/demo-room/assets/vision/wall_0012.jpg"
+      },
+      "note": "2D wall-view frame candidate from timestamp 20.000s; wall orientation not established"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "FRAMES_LIMITED",
+      "message": "9 frame(s) were not processed to satisfy max_frames=12",
+      "stage": "vision"
+    },
+    {
+      "code": "INSUFFICIENT_FRAME_OVERLAP",
+      "message": "Only 3 of 12 usable frames formed an overlapping chain; the panorama uses that subset",
+      "stage": "vision"
+    }
+  ],
+  "error": null
+}

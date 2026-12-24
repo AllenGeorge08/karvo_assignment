@@ -1,0 +1,508 @@
+{
+  "room_id": "demo-room",
+  "video": {
+    "filename": "roomtour.mp4",
+    "content_type": "video/mp4",
+    "size_bytes": 6791431,
+    "duration_s": 22.3,
+    "width": 1080,
+    "height": 1920,
+    "fps": 30.0,
+    "codec": "h264"
+  },
+  "extracted_frames": [
+    {
+      "frame_id": "frame_0001",
+      "timestamp_s": 0.0,
+      "image": {
+        "relative_path": "frames/frame_0001.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0001.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 130.15116640488307
+    },
+    {
+      "frame_id": "frame_0002",
+      "timestamp_s": 1.0,
+      "image": {
+        "relative_path": "frames/frame_0002.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0002.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 78.49221244209079
+    },
+    {
+      "frame_id": "frame_0003",
+      "timestamp_s": 2.0,
+      "image": {
+        "relative_path": "frames/frame_0003.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0003.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 337.6277460878678
+    },
+    {
+      "frame_id": "frame_0004",
+      "timestamp_s": 3.0,
+      "image": {
+        "relative_path": "frames/frame_0004.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0004.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 406.6152884724747
+    },
+    {
+      "frame_id": "frame_0005",
+      "timestamp_s": 4.0,
+      "image": {
+        "relative_path": "frames/frame_0005.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0005.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 488.8130696611934
+    },
+    {
+      "frame_id": "frame_0006",
+      "timestamp_s": 5.0,
+      "image": {
+        "relative_path": "frames/frame_0006.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0006.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 552.3920745978461
+    },
+    {
+      "frame_id": "frame_0007",
+      "timestamp_s": 6.0,
+      "image": {
+        "relative_path": "frames/frame_0007.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0007.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 707.08777732227
+    },
+    {
+      "frame_id": "frame_0008",
+      "timestamp_s": 7.0,
+      "image": {
+        "relative_path": "frames/frame_0008.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0008.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 994.0954196043119
+    },
+    {
+      "frame_id": "frame_0009",
+      "timestamp_s": 8.0,
+      "image": {
+        "relative_path": "frames/frame_0009.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0009.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 884.3189647460937
+    },
+    {
+      "frame_id": "frame_0010",
+      "timestamp_s": 9.0,
+      "image": {
+        "relative_path": "frames/frame_0010.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0010.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 591.6570808735411
+    },
+    {
+      "frame_id": "frame_0011",
+      "timestamp_s": 10.0,
+      "image": {
+        "relative_path": "frames/frame_0011.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0011.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 722.676094935735
+    },
+    {
+      "frame_id": "frame_0012",
+      "timestamp_s": 11.0,
+      "image": {
+        "relative_path": "frames/frame_0012.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0012.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 275.3567780503061
+    },
+    {
+      "frame_id": "frame_0013",
+      "timestamp_s": 12.0,
+      "image": {
+        "relative_path": "frames/frame_0013.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0013.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 731.2511045070648
+    },
+    {
+      "frame_id": "frame_0014",
+      "timestamp_s": 13.0,
+      "image": {
+        "relative_path": "frames/frame_0014.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0014.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 664.6504695934614
+    },
+    {
+      "frame_id": "frame_0015",
+      "timestamp_s": 14.0,
+      "image": {
+        "relative_path": "frames/frame_0015.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0015.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 181.476678234523
+    },
+    {
+      "frame_id": "frame_0016",
+      "timestamp_s": 15.0,
+      "image": {
+        "relative_path": "frames/frame_0016.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0016.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 217.90330945756696
+    },
+    {
+      "frame_id": "frame_0017",
+      "timestamp_s": 16.0,
+      "image": {
+        "relative_path": "frames/frame_0017.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0017.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 245.7085908111949
+    },
+    {
+      "frame_id": "frame_0018",
+      "timestamp_s": 17.0,
+      "image": {
+        "relative_path": "frames/frame_0018.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0018.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 387.22374878437256
+    },
+    {
+      "frame_id": "frame_0019",
+      "timestamp_s": 18.0,
+      "image": {
+        "relative_path": "frames/frame_0019.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0019.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 352.8453483051147
+    },
+    {
+      "frame_id": "frame_0020",
+      "timestamp_s": 19.0,
+      "image": {
+        "relative_path": "frames/frame_0020.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0020.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 570.8148707215945
+    },
+    {
+      "frame_id": "frame_0021",
+      "timestamp_s": 20.0,
+      "image": {
+        "relative_path": "frames/frame_0021.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0021.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 1319.0537620025211
+    },
+    {
+      "frame_id": "frame_0022",
+      "timestamp_s": 21.0,
+      "image": {
+        "relative_path": "frames/frame_0022.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0022.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 0.0
+    },
+    {
+      "frame_id": "frame_0023",
+      "timestamp_s": 22.0,
+      "image": {
+        "relative_path": "frames/frame_0023.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0023.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 0.0
+    }
+  ],
+  "selected_frames": [
+    {
+      "frame_id": "frame_0001",
+      "timestamp_s": 0.0,
+      "image": {
+        "relative_path": "frames/frame_0001.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0001.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 130.15116640488307
+    },
+    {
+      "frame_id": "frame_0002",
+      "timestamp_s": 1.0,
+      "image": {
+        "relative_path": "frames/frame_0002.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0002.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 78.49221244209079
+    },
+    {
+      "frame_id": "frame_0003",
+      "timestamp_s": 2.0,
+      "image": {
+        "relative_path": "frames/frame_0003.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0003.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 337.6277460878678
+    },
+    {
+      "frame_id": "frame_0004",
+      "timestamp_s": 3.0,
+      "image": {
+        "relative_path": "frames/frame_0004.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0004.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 406.6152884724747
+    },
+    {
+      "frame_id": "frame_0005",
+      "timestamp_s": 4.0,
+      "image": {
+        "relative_path": "frames/frame_0005.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0005.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 488.8130696611934
+    },
+    {
+      "frame_id": "frame_0006",
+      "timestamp_s": 5.0,
+      "image": {
+        "relative_path": "frames/frame_0006.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0006.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 552.3920745978461
+    },
+    {
+      "frame_id": "frame_0007",
+      "timestamp_s": 6.0,
+      "image": {
+        "relative_path": "frames/frame_0007.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0007.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 707.08777732227
+    },
+    {
+      "frame_id": "frame_0008",
+      "timestamp_s": 7.0,
+      "image": {
+        "relative_path": "frames/frame_0008.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0008.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 994.0954196043119
+    },
+    {
+      "frame_id": "frame_0009",
+      "timestamp_s": 8.0,
+      "image": {
+        "relative_path": "frames/frame_0009.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0009.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 884.3189647460937
+    },
+    {
+      "frame_id": "frame_0010",
+      "timestamp_s": 9.0,
+      "image": {
+        "relative_path": "frames/frame_0010.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0010.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 591.6570808735411
+    },
+    {
+      "frame_id": "frame_0011",
+      "timestamp_s": 10.0,
+      "image": {
+        "relative_path": "frames/frame_0011.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0011.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 722.676094935735
+    },
+    {
+      "frame_id": "frame_0012",
+      "timestamp_s": 11.0,
+      "image": {
+        "relative_path": "frames/frame_0012.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0012.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 275.3567780503061
+    },
+    {
+      "frame_id": "frame_0013",
+      "timestamp_s": 12.0,
+      "image": {
+        "relative_path": "frames/frame_0013.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0013.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 731.2511045070648
+    },
+    {
+      "frame_id": "frame_0014",
+      "timestamp_s": 13.0,
+      "image": {
+        "relative_path": "frames/frame_0014.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0014.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 664.6504695934614
+    },
+    {
+      "frame_id": "frame_0015",
+      "timestamp_s": 14.0,
+      "image": {
+        "relative_path": "frames/frame_0015.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0015.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 181.476678234523
+    },
+    {
+      "frame_id": "frame_0016",
+      "timestamp_s": 15.0,
+      "image": {
+        "relative_path": "frames/frame_0016.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0016.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 217.90330945756696
+    },
+    {
+      "frame_id": "frame_0017",
+      "timestamp_s": 16.0,
+      "image": {
+        "relative_path": "frames/frame_0017.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0017.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 245.7085908111949
+    },
+    {
+      "frame_id": "frame_0018",
+      "timestamp_s": 17.0,
+      "image": {
+        "relative_path": "frames/frame_0018.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0018.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 387.22374878437256
+    },
+    {
+      "frame_id": "frame_0019",
+      "timestamp_s": 18.0,
+      "image": {
+        "relative_path": "frames/frame_0019.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0019.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 352.8453483051147
+    },
+    {
+      "frame_id": "frame_0020",
+      "timestamp_s": 19.0,
+      "image": {
+        "relative_path": "frames/frame_0020.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0020.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 570.8148707215945
+    },
+    {
+      "frame_id": "frame_0021",
+      "timestamp_s": 20.0,
+      "image": {
+        "relative_path": "frames/frame_0021.jpg",
+        "url": "/api/rooms/demo-room/assets/frames/frame_0021.jpg"
+      },
+      "width": 720,
+      "height": 1280,
+      "blur_score": 1319.0537620025211
+    }
+  ],
+  "warnings": [
+    {
+      "code": "BLURRY_FRAMES_FILTERED",
+      "message": "2 blurry frame(s) excluded from keyframes",
+      "stage": "video"
+    }
+  ]
+}
