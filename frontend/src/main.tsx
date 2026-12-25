@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App';
+// Standalone GLB prototype page. Restore the App import/render to return to the full RoomVision app.
+import { GlbPrototypePage } from './components/GlbPrototypePage';
 import './styles.css';
 
 const container = document.getElementById('root');
@@ -10,6 +11,6 @@ if (!container) {
 
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <GlbPrototypePage />
   </StrictMode>,
 );

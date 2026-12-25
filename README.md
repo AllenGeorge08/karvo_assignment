@@ -1,8 +1,108 @@
-# RoomVision
+# RoomVision — V2
 
 RoomVision accepts a room walkthrough video and produces an interactive,
 dimensioned **rectangular** room model as a textured GLB mesh. Processing is
 CPU-only: no GPU, no paid inference APIs, and no mandatory external AI models.
+
+> **V2 focus:** the frontend now includes a standalone **GLB Prototype** page.
+> You can immediately view the demo `/scene.glb`, upload a local `.glb`
+> (file picker or drag/drop), or load a `.glb` URL through the existing
+> Three.js / React Three Fiber viewer. The original video → reconstruction →
+> calibration → GLB backend and all validation rules remain intact.
+
+## What’s new in V2
+
+- **Standalone GLB Prototype** (`frontend/src/components/GlbPrototypePage.tsx`)
+  - Loads the demo `/scene.glb` by default.
+  - Supports local `.glb` upload via file picker or drag/drop.
+  - Reads local files as an `ArrayBuffer` and parses them directly with
+    `GLTFLoader.parse(...)`, avoiding `fetch(blob:...)` issues.
+  - Supports loading from a URL/path input.
+  - Shows source name, file size, and measured bounds.
+  - Rejects non-`.glb` and empty files with a visible error.
+  - Uses the existing `ViewerPanel` loading/error/retry validation.
+- **Bounds-aware viewer** (`frontend/src/components/ViewerPanel.tsx`)
+  - Camera presets, lights, and dimension labels now use the loaded GLB’s
+    actual `Box3` instead of assuming the room starts at `(0, 0, 0)`.
+  - Supports both meshes and `THREE.Points` point clouds via
+    `frontend/src/lib/gltfScene.ts`.
+  - Keeps the original dark viewer, lighting, OrbitControls, Interior /
+    Overview / Top-down presets, HUD, and validation states.
+- **Cleanup**: removed the unused point-cloud viewer component and the cancelled
+  headless-render scaffolding / Playwright dependency.
+- **Colab GLB generator**: added `glbgenerationscript.ipynb` for generating a
+  GLB from a room walkthrough using Depth Anything 3 on a Colab GPU.
+- **Backend validation unchanged**: shared Pydantic schemas, measurement
+  provenance, reference calibration, scene validation, API endpoints, and the
+  original `frontend/src/App.tsx` are untouched.
+
+> **Entry point note:** `frontend/src/main.tsx` currently mounts
+> `GlbPrototypePage`. The full RoomVision application remains in
+> `frontend/src/App.tsx`; restore the `App` import/render in `main.tsx` to run
+> the full video/calibration workflow.
+
+## V2 quick start
+
+### Run the GLB Prototype (no backend required)
+
+```bash
+cd frontend
+npm install
+npm run dev
+# open http://localhost:5173
+```
+
+Then:
+
+1. The demo `/scene.glb` renders immediately.
+2. Click **Choose .glb** or drag/drop a local `.glb`.
+3. Or paste a URL such as `/scene.glb` and click **Load URL**.
+4. Use **Interior**, **Overview**, and **Top-down** presets; drag to orbit,
+   right-drag to pan, scroll to zoom.
+
+The sample GLB lives at `frontend/public/scene.glb` and is still hardcoded as
+the default demo value.
+
+### Run the original full backend + frontend pipeline
+
+```bash
+# from repo root
+make install
+make dev
+# backend:  http://localhost:8000
+# frontend: http://localhost:5173
+```
+
+To use the full RoomVision UI instead of the GLB Prototype page, change
+`frontend/src/main.tsx` back to import and render `<App />`.
+
+### Generate a GLB with the Colab notebook (`HF_TOKEN` required)
+
+`glbgenerationscript.ipynb` runs Depth Anything 3 on a Colab GPU and downloads
+a zip containing the generated GLB. It imports the Hugging Face model, so set a
+Hugging Face token before running the notebook:
+
+```python
+import os
+os.environ["HF_TOKEN"] = "hf_..."   # or use Colab Secrets / huggingface-cli login
+```
+
+Steps:
+
+1. Open `glbgenerationscript.ipynb` in Google Colab.
+2. Select a GPU runtime (`Runtime → Change runtime type → T4 GPU`).
+3. Add `HF_TOKEN` as a Colab secret, or set `os.environ["HF_TOKEN"]` in a cell.
+4. Run the cells and upload your walkthrough video when prompted.
+5. Download the resulting zip, extract `scene.glb`, then upload it in the GLB
+   Prototype page or place it at `frontend/public/scene.glb`.
+
+> The notebook uses `depth-anything/DA3NESTED-GIANT-LARGE-1.1`, which has a
+> non-commercial license. Use a different checkpoint if you need commercial use.
+
+---
+
+The remainder of this document describes the original full RoomVision pipeline,
+API, validation rules, and test coverage.
 
 The backend runs video ingestion/extraction, 2D visual processing, CPU-only
 sparse reconstruction (SfM), assisted reference calibration/estimation, and
@@ -33,6 +133,11 @@ feet, a Three.js / React Three Fiber viewer, a 2D floor plan, and GLB download.
 docker compose up --build
 # open http://localhost:8080
 ```
+
+> **V2 note:** the Docker frontend serves the same built Vite app, so it also
+> opens on the GLB Prototype page while `frontend/src/main.tsx` renders
+> `GlbPrototypePage`. Restore `<App />` in `main.tsx` and rebuild to serve the
+> full video/calibration UI from Docker.
 
 - The frontend container serves the built SPA on port `8080` (override with
   `ROOMVISION_PORT=18080 docker compose up --build`) and proxies `/api` to the
@@ -259,11 +364,12 @@ storage and covers:
 
 ### Recorded verification results
 
-Results from the QA session that authored this README (Dec 2026):
+Results from the original QA session and V2 GLB Prototype verification (Dec 2026):
 
 - Backend unit/integration tests: `.venv/bin/python -m pytest backend/tests -q` → **226 passed, 1 warning**.
 - QA integration tests: `.venv/bin/python -m pytest integration_tests -q` → **12 passed, 1 warning** (Starlette `TestClient` httpx deprecation warning).
-- Frontend (in `frontend/`): `npm run typecheck` passed; `npm test` → **47 passed (9 test files)**; `npm run build` passed (Vite chunk-size warning only: main JS ~1,097 kB, gzip ~305 kB).
+- Frontend V2 (in `frontend/`): `npm run typecheck` passed; `npx vitest run --reporter=dot` → **54 passed (11 test files)**; `npm run build` passed (Vite chunk-size warning only).
+- V2 GLB loading check: `GLTFLoader.parse(...)` succeeded for `frontend/public/demo/room.glb` and `frontend/public/scene.glb` (sample point cloud).
 - Docker: `docker compose build` succeeded for both targets (CPU-only);
   `ROOMVISION_PORT=18080 docker compose up -d` reached backend healthy and served
   the SPA + `/api/health` through the Nginx proxy; an end-to-end smoke test

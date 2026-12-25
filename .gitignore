@@ -19,3 +19,10 @@ venv/
 # Environment files
 .env
 .env.local
+
+# Local session notes and handoff
+handoff.md
+session-*.md
+sessions/
+
+./roomtour.mp4

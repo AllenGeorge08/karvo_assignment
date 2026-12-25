@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { RoomDimensions } from '../api/types';
 import type { DimensionDraftPreview } from '../lib/calibration';
+import { processGltfScene } from '../lib/gltfScene';
 import {
   computePreviewScale,
   resolveDisplayBounds,
@@ -15,95 +16,6 @@ import { formatFeet } from '../lib/units';
 import { ErrorBoundary } from './ErrorBoundary';
 
 type PresetName = 'interior' | 'exterior' | 'top';
-
-interface ProcessedScene {
-  object: THREE.Group;
-  bounds: SceneBounds;
-  texturedSurfaceCount: number;
-  fallbackSurfaceCount: number;
-  surfaceNames: string[];
-}
-
-function fallbackColor(name: string): string {
-  const lower = name.toLowerCase();
-  if (lower.includes('floor')) return '#8b8f96';
-  if (lower.includes('ceiling')) return '#e6e6e1';
-  if (lower.includes('wall')) return '#c7c7c1';
-  return '#b0b4b8';
-}
-
-function isWhite(color: THREE.Color): boolean {
-  return color.r > 0.999 && color.g > 0.999 && color.b > 0.999;
-}
-
-/**
- * Clone and prepare the loaded GLB: double-sided materials so interior
- * surfaces are visible, neutral fallbacks when no texture map is present.
- * Never constructs fake geometry.
- */
-function processGltfScene(source: THREE.Group): ProcessedScene {
-  const clone = source.clone(true);
-  clone.updateMatrixWorld(true);
-
-  let texturedSurfaceCount = 0;
-  let fallbackSurfaceCount = 0;
-  const surfaceNames: string[] = [];
-
-  clone.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    surfaceNames.push(mesh.name || '(unnamed)');
-
-    const prepare = (material: THREE.Material): THREE.Material => {
-      const next = material.clone();
-      next.side = THREE.DoubleSide;
-      const standard = next as THREE.MeshStandardMaterial;
-      if (standard.isMeshStandardMaterial) {
-        const hasMap = Boolean(standard.map);
-        if (hasMap) {
-          texturedSurfaceCount += 1;
-        } else {
-          fallbackSurfaceCount += 1;
-          if (!standard.color || isWhite(standard.color)) {
-            standard.color = new THREE.Color(fallbackColor(`${mesh.name} ${standard.name}`));
-          }
-          standard.roughness = 1;
-          standard.metalness = 0;
-        }
-        standard.needsUpdate = true;
-      }
-      return next;
-    };
-
-    mesh.material = Array.isArray(mesh.material)
-      ? mesh.material.map(prepare)
-      : prepare(mesh.material);
-  });
-
-  // Compute bounds ignoring visibility (so hiding the ceiling does not change
-  // the room dimensions).
-  const box = new THREE.Box3();
-  clone.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.geometry) return;
-    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-    if (mesh.geometry.boundingBox) {
-      box.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld));
-    }
-  });
-  const size = box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());
-  if (!(size.x > 0 && size.y > 0 && size.z > 0)) {
-    throw new Error('Loaded GLB has no measurable 3D extent');
-  }
-
-  return {
-    object: clone,
-    bounds: { widthM: size.x, heightM: size.y, lengthM: size.z },
-    texturedSurfaceCount,
-    fallbackSurfaceCount,
-    surfaceNames,
-  };
-}
 
 function applyCeilingVisibility(object: THREE.Object3D, hideCeiling: boolean): void {
   object.traverse((child) => {
@@ -122,34 +34,62 @@ function applyCeilingVisibility(object: THREE.Object3D, hideCeiling: boolean): v
 }
 
 interface CameraRigProps {
-  bounds: SceneBounds;
+  box: THREE.Box3;
   preset: { name: PresetName; nonce: number };
 }
 
-function CameraRig({ bounds, preset }: CameraRigProps) {
-  const { camera } = useThree();
+function CameraRig({ box, preset }: CameraRigProps) {
+  const { camera, size } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
-  const { widthM: w, heightM: h, lengthM: l } = bounds;
+  const center = useMemo(() => box.getCenter(new THREE.Vector3()), [box]);
+  const boxSize = useMemo(() => box.getSize(new THREE.Vector3()), [box]);
+  const radius = useMemo(
+    () => Math.max(box.getBoundingSphere(new THREE.Sphere()).radius, 1e-3),
+    [box],
+  );
+  const aspect = size.width / Math.max(size.height, 1);
 
-  useEffect(() => {
-    const center = new THREE.Vector3(w / 2, h / 2, l / 2);
+  const placement = useMemo(() => {
+    const halfV = THREE.MathUtils.degToRad(65) / 2;
+    const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+    const halfH = Math.atan(Math.tan(halfV) * safeAspect);
+    const fitDistance = radius / Math.sin(Math.max(Math.min(halfV, halfH), 1e-3));
+    const distance = fitDistance * 1.18;
+    const up = new THREE.Vector3(0, 1, 0);
     let position: THREE.Vector3;
+
     if (preset.name === 'interior') {
       // Eye-height viewpoint inside the room, near the z_min side, looking
       // down the length of the room.
-      position = new THREE.Vector3(w * 0.5, Math.min(h * 0.68, Math.max(h * 0.5, 1.5)), l * 0.1);
+      const eyeY = box.min.y + Math.min(boxSize.y * 0.68, Math.max(boxSize.y * 0.5, 1.5));
+      position = new THREE.Vector3(center.x, eyeY, box.min.z + boxSize.z * 0.1);
     } else if (preset.name === 'top') {
-      const span = Math.max(w, l, h);
-      position = new THREE.Vector3(w / 2, span * 1.9 + h, l / 2 + 0.01);
+      // Point the camera up vector at -Z so the top-down view is not degenerate.
+      up.set(0, 0, -1);
+      position = center.clone().add(new THREE.Vector3(0, distance, 0.01));
     } else {
-      position = new THREE.Vector3(w * 1.85, h * 2.1, l * 1.35);
+      const direction = new THREE.Vector3(1.25, 0.9, 1.1).normalize();
+      position = center.clone().add(direction.multiplyScalar(distance));
     }
-    camera.position.copy(position);
-    camera.near = 0.05;
-    camera.far = Math.max(w, l, h) * 30 + 50;
+
+    return {
+      position,
+      up,
+      near: Math.max(radius * 0.001, 0.05),
+      far: Math.max(radius * 200, distance * 20, 100),
+      distance,
+    };
+  }, [box, boxSize, center, radius, preset.name, preset.nonce, aspect]);
+
+  useEffect(() => {
+    camera.position.copy(placement.position);
+    camera.up.copy(placement.up);
+    camera.near = placement.near;
+    camera.far = placement.far;
     if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
       const perspective = camera as THREE.PerspectiveCamera;
       perspective.fov = 65;
+      perspective.aspect = aspect;
       perspective.updateProjectionMatrix();
     }
     if (controlsRef.current) {
@@ -158,9 +98,9 @@ function CameraRig({ bounds, preset }: CameraRigProps) {
     } else {
       camera.lookAt(center);
     }
-  }, [camera, w, h, l, preset.name, preset.nonce]);
+  }, [camera, center, placement, aspect]);
 
-  const maxDistance = Math.max(w, l, h) * 3.5;
+  const maxDistance = Math.max(radius * 30, placement.distance * 4, 10);
   return (
     <OrbitControls
       ref={controlsRef}
@@ -169,42 +109,43 @@ function CameraRig({ bounds, preset }: CameraRigProps) {
       dampingFactor={0.09}
       enablePan
       screenSpacePanning
-      minDistance={0.15}
+      minDistance={Math.max(radius * 0.01, 0.05)}
       maxDistance={maxDistance}
       maxPolarAngle={Math.PI}
-      target={[w / 2, h / 2, l / 2]}
+      target={[center.x, center.y, center.z]}
     />
   );
 }
 
-function DimensionLabels({ bounds }: { bounds: SceneBounds }) {
-  const { widthM: w, heightM: h, lengthM: l } = bounds;
-  const offset = Math.max(0.12, Math.min(0.3, Math.max(w, l) * 0.04));
+function DimensionLabels({ box }: { box: THREE.Box3 }) {
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const offset = Math.max(0.12, Math.min(0.3, Math.max(size.x, size.z) * 0.04));
   return (
     <>
       <Html
-        position={[w / 2, 0.04, -offset]}
+        position={[center.x, box.min.y + 0.04, box.min.z - offset]}
         center
         zIndexRange={[20, 0]}
         style={{ pointerEvents: 'none' }}
       >
-        <div className="scene-label">W {formatFeet(w)}</div>
+        <div className="scene-label">W {formatFeet(size.x)}</div>
       </Html>
       <Html
-        position={[-offset, 0.04, l / 2]}
+        position={[box.min.x - offset, box.min.y + 0.04, center.z]}
         center
         zIndexRange={[20, 0]}
         style={{ pointerEvents: 'none' }}
       >
-        <div className="scene-label">L {formatFeet(l)}</div>
+        <div className="scene-label">L {formatFeet(size.z)}</div>
       </Html>
       <Html
-        position={[w + offset, h / 2, 0]}
+        position={[box.max.x + offset, center.y, box.min.z]}
         center
         zIndexRange={[20, 0]}
         style={{ pointerEvents: 'none' }}
       >
-        <div className="scene-label">H {formatFeet(h)}</div>
+        <div className="scene-label">H {formatFeet(size.y)}</div>
       </Html>
     </>
   );
@@ -212,6 +153,7 @@ function DimensionLabels({ bounds }: { bounds: SceneBounds }) {
 
 interface ViewerPanelProps {
   glbUrl: string | null;
+  glbBuffer?: ArrayBuffer | null;
   sceneDimensions: RoomDimensions | null;
   glbSizeBytes?: number;
   draftPreview?: DimensionDraftPreview | null;
@@ -220,11 +162,13 @@ interface ViewerPanelProps {
 
 export function ViewerPanel({
   glbUrl,
+  glbBuffer = null,
   sceneDimensions,
   glbSizeBytes,
   draftPreview = null,
   onBoundsMeasured,
 }: ViewerPanelProps) {
+  const hasGlbSource = Boolean(glbUrl || glbBuffer);
   const [gltfScene, setGltfScene] = useState<THREE.Group | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -236,6 +180,7 @@ export function ViewerPanel({
   const [showLabels, setShowLabels] = useState(true);
   const [hideCeiling, setHideCeiling] = useState(false);
   const [measuredBounds, setMeasuredBounds] = useState<SceneBounds | null>(null);
+  const [measuredBox, setMeasuredBox] = useState<THREE.Box3 | null>(null);
 
   const sceneFallbackBounds = useMemo<SceneBounds | null>(() => {
     if (!sceneDimensions) return null;
@@ -247,11 +192,12 @@ export function ViewerPanel({
   }, [sceneDimensions]);
 
   useEffect(() => {
-    if (!glbUrl) {
+    if (!glbUrl && !glbBuffer) {
       setGltfScene(null);
       setLoading(false);
       setLoadError(null);
       setMeasuredBounds(null);
+      setMeasuredBox(null);
       return;
     }
     let cancelled = false;
@@ -259,43 +205,51 @@ export function ViewerPanel({
     setLoadError(null);
     setGltfScene(null);
     setMeasuredBounds(null);
+    setMeasuredBox(null);
     onBoundsMeasured(null);
 
-    const loader = new GLTFLoader();
-    loader.load(
-      glbUrl,
-      (gltf) => {
-        if (cancelled) return;
-        try {
-          const processed = processGltfScene(gltf.scene);
-          setGltfScene(processed.object);
-          setMeasuredBounds(processed.bounds);
-          onBoundsMeasured(processed.bounds);
-          setLoading(false);
-        } catch (error) {
-          setLoadError(error instanceof Error ? error.message : String(error));
-          setLoading(false);
-        }
-      },
-      undefined,
-      (error) => {
-        if (cancelled) return;
-        const message =
-          error instanceof Error
-            ? error.message
-            : (error as { message?: string })?.message ?? `Failed to load ${glbUrl}`;
-        setLoadError(message);
+    const handleLoaded = (gltf: { scene: THREE.Group }) => {
+      if (cancelled) return;
+      try {
+        const processed = processGltfScene(gltf.scene, { pointSize: 1.5 });
+        setGltfScene(processed.object);
+        setMeasuredBounds(processed.bounds);
+        setMeasuredBox(processed.box);
+        onBoundsMeasured(processed.bounds);
         setLoading(false);
-        setGltfScene(null);
-        setMeasuredBounds(null);
-        onBoundsMeasured(null);
-      },
-    );
+      } catch (error) {
+        setLoadError(error instanceof Error ? error.message : String(error));
+        setLoading(false);
+      }
+    };
+
+    const handleError = (error: unknown) => {
+      if (cancelled) return;
+      const message =
+        error instanceof Error
+          ? error.message
+          : (error as { message?: string })?.message ??
+            `Failed to load ${glbUrl ?? 'local .glb file'}`;
+      setLoadError(message);
+      setLoading(false);
+      setGltfScene(null);
+      setMeasuredBounds(null);
+      setMeasuredBox(null);
+      onBoundsMeasured(null);
+    };
+
+    const loader = new GLTFLoader();
+    if (glbBuffer) {
+      // Parse local uploads directly so they do not depend on fetch(blob:...).
+      loader.parse(glbBuffer, '', handleLoaded, handleError);
+    } else if (glbUrl) {
+      loader.load(glbUrl, handleLoaded, undefined, handleError);
+    }
 
     return () => {
       cancelled = true;
     };
-  }, [glbUrl, retryKey, onBoundsMeasured]);
+  }, [glbUrl, glbBuffer, retryKey, onBoundsMeasured]);
 
   useEffect(() => {
     if (!gltfScene) return;
@@ -315,6 +269,22 @@ export function ViewerPanel({
     if (!measuredBounds || !preview.bounds || !isDraftPreview) return [1, 1, 1];
     return computePreviewScale(measuredBounds, preview.bounds);
   }, [measuredBounds, preview.bounds, isDraftPreview]);
+  const activeBox = useMemo<THREE.Box3 | null>(() => {
+    if (!measuredBox) return null;
+    if (!isDraftPreview || !preview.bounds) return measuredBox;
+    const box = measuredBox.clone();
+    const scale = new THREE.Vector3(...meshScale);
+    box.min.multiply(scale);
+    box.max.multiply(scale);
+    return box;
+  }, [measuredBox, isDraftPreview, preview.bounds, meshScale]);
+  const activeBoxMetrics = useMemo(() => {
+    if (!activeBox) return null;
+    return {
+      center: activeBox.getCenter(new THREE.Vector3()),
+      size: activeBox.getSize(new THREE.Vector3()),
+    };
+  }, [activeBox]);
 
   const selectPreset = useCallback((name: PresetName) => {
     setPreset((previous) => ({ name, nonce: previous.nonce + 1 }));
@@ -372,31 +342,37 @@ export function ViewerPanel({
       </div>
 
       <div className="viewer-canvas-wrap">
-        {!glbUrl && (
+        {!hasGlbSource && (
           <div className="viewer-message">
             <div className="viewer-message-title">No GLB loaded</div>
             <div>Load a room to inspect its exported model.</div>
           </div>
         )}
-        {glbUrl && loading && (
+        {hasGlbSource && loading && (
           <div className="viewer-message" role="status">
             <span className="spinner" />
             <div className="viewer-message-title">Loading GLB…</div>
-            <code>{glbUrl}</code>
+            <code>{glbUrl ?? 'local .glb file'}</code>
           </div>
         )}
-        {glbUrl && !loading && loadError && (
+        {hasGlbSource && !loading && loadError && (
           <div className="viewer-message viewer-message--error" role="alert">
             <div className="viewer-message-title">Failed to load GLB</div>
             <div>{loadError}</div>
-            <code>{glbUrl}</code>
+            <code>{glbUrl ?? 'local .glb file'}</code>
             <button type="button" className="btn btn--ghost" onClick={handleRetry}>
               Retry
             </button>
           </div>
         )}
 
-        {glbUrl && !loading && !loadError && gltfScene && activeBounds && (
+        {hasGlbSource &&
+          !loading &&
+          !loadError &&
+          gltfScene &&
+          activeBounds &&
+          activeBox &&
+          activeBoxMetrics && (
           <ErrorBoundary
             resetKey={retryKey}
             fallback={(error, reset) => (
@@ -426,25 +402,29 @@ export function ViewerPanel({
               <ambientLight intensity={1.25} />
               <hemisphereLight args={['#f5f7fa', '#30363d', 1.0]} />
               <directionalLight
-                position={[activeBounds.widthM * 1.4, activeBounds.heightM * 2.4, activeBounds.lengthM * 1.3]}
+                position={[
+                  activeBox.min.x + activeBoxMetrics.size.x * 1.4,
+                  activeBox.min.y + activeBoxMetrics.size.y * 2.4,
+                  activeBox.min.z + activeBoxMetrics.size.z * 1.3,
+                ]}
                 intensity={2.2}
               />
               <pointLight
                 position={[
-                  activeBounds.widthM / 2,
-                  activeBounds.heightM * 0.8,
-                  activeBounds.lengthM / 2,
+                  activeBoxMetrics.center.x,
+                  activeBox.min.y + activeBoxMetrics.size.y * 0.8,
+                  activeBoxMetrics.center.z,
                 ]}
                 intensity={20}
-                distance={Math.max(activeBounds.widthM, activeBounds.lengthM) * 3}
+                distance={Math.max(activeBoxMetrics.size.x, activeBoxMetrics.size.z) * 3}
                 decay={1.5}
               />
               {/* Draft edits rescale the already-loaded GLB for visual preview only. */}
               <group scale={meshScale}>
                 <primitive object={gltfScene} />
               </group>
-              {showLabels && <DimensionLabels bounds={activeBounds} />}
-              <CameraRig bounds={activeBounds} preset={preset} />
+              {showLabels && <DimensionLabels box={activeBox} />}
+              <CameraRig box={activeBox} preset={preset} />
             </Canvas>
           </ErrorBoundary>
         )}
