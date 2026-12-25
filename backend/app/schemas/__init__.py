@@ -41,6 +41,7 @@ from .reconstruction import (
     ScaleCalibrationRecord,
     SparseReconstructionMetrics,
     SparseReconstructionResult,
+    SparseReconstructionSummary,
 )
 from .video import ExtractedFrame, VideoMetadata, VideoProcessingResult
 from .vision import PanoramaAsset, VisualAssets, WallImageCandidate
@@ -76,6 +77,7 @@ __all__ = [
     "ScaleCalibrationRecord",
     "SparseReconstructionMetrics",
     "SparseReconstructionResult",
+    "SparseReconstructionSummary",
     "StageName",
     "StageState",
     "StageStatus",

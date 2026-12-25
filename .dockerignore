@@ -1,0 +1,32 @@
+# Version control and tooling
+.git
+.gitignore
+.opencode
+.pytest_cache
+.venv
+venv
+
+# Local runtime data and large demo media
+storage
+roomtour.mp4
+session-*.md
+
+# Python caches
+**/__pycache__
+**/*.py[cod]
+**/.mypy_cache
+**/.ruff_cache
+
+# Tests are not needed in the runtime image
+backend/tests
+integration_tests
+
+# Frontend dependencies and build output
+frontend/node_modules
+frontend/dist
+frontend/*.tsbuildinfo
+frontend/coverage
+
+# Local environment files
+.env
+.env.*

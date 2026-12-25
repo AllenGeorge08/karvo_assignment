@@ -52,11 +52,19 @@ describe('DemoAdapter with synced actual artifacts', () => {
     expect(room.stages.map((stage) => stage.stage)).toEqual([
       'video',
       'vision',
+      'reconstruction',
+      'estimation',
       'calibration',
       'scene',
     ]);
-    // Optional artifacts absent in this artifact set are handled as null.
+    // Optional artifacts absent in this artifact set are handled as null, and
+    // the demo stage list reflects the real sparse artifact without inventing
+    // an estimate.
     expect(room.room_estimation ?? null).toBeNull();
+    expect(room.reference_calibration ?? null).toBeNull();
+    expect(room.sparse_reconstruction?.available).toBe(true);
+    expect(room.stages.find((stage) => stage.stage === 'reconstruction')?.status).toBe('completed');
+    expect(room.stages.find((stage) => stage.stage === 'estimation')?.status).toBe('pending');
   });
 
   it('matches the actual synced files counts', async () => {
@@ -74,6 +82,16 @@ describe('DemoAdapter with synced actual artifacts', () => {
     const adapter = new DemoAdapter({ fetchImpl: createDiskFetch() });
     const file = new File(['x'], 'room.mp4', { type: 'video/mp4' });
     await expect(adapter.uploadVideo(file)).rejects.toBeInstanceOf(BackendUnavailableError);
+    await expect(
+      adapter.putReferenceCalibration('demo-room', {
+        frame_id: 'frame_0001',
+        point_a: { x_px: 10, y_px: 20 },
+        point_b: { x_px: 110, y_px: 20 },
+        known_length_m: 0.9144,
+        source: 'user_measured',
+        label: null,
+      }),
+    ).rejects.toBeInstanceOf(BackendUnavailableError);
     await expect(
       adapter.putCalibration('demo-room', {
         dimensions: {

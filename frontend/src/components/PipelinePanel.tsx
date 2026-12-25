@@ -15,6 +15,8 @@ function formatDuration(seconds: number): string {
 const STAGE_LABELS: Record<StageState['stage'], string> = {
   video: 'Video processing',
   vision: 'Visual reconstruction',
+  reconstruction: 'Sparse reconstruction (SfM)',
+  estimation: 'Reference estimate',
   calibration: 'Calibration',
   scene: 'Scene & GLB export',
 };

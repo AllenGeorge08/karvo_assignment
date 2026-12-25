@@ -4,11 +4,13 @@ import type {
   CalibrationRequest,
   ExtractedFrame,
   ProcessingState,
+  ReferenceCalibration,
   RoomDetail,
   RoomEstimationResult,
   RoomScene,
   RoomStatus,
   SparseReconstructionResult,
+  SparseReconstructionSummary,
   StageState,
   VideoProcessingResult,
   VisualAssets,
@@ -25,6 +27,7 @@ export interface RoomApi {
   getRoomStatus(roomId: string): Promise<ProcessingState>;
   getScene(roomId: string): Promise<RoomScene>;
   uploadVideo(file: File): Promise<RoomDetail>;
+  putReferenceCalibration(roomId: string, request: ReferenceCalibration): Promise<RoomDetail>;
   putCalibration(roomId: string, request: CalibrationRequest): Promise<RoomDetail>;
   generateScene(roomId: string): Promise<RoomDetail>;
   resolveAssetUrl(asset: AssetRef): string;
@@ -180,6 +183,17 @@ export class DemoAdapter implements RoomApi {
     };
 
     const sparseReconstruction = sparseRaw ?? null;
+    const sparseSummary: SparseReconstructionSummary | null = sparseReconstruction
+      ? {
+          room_id: sparseReconstruction.room_id,
+          available: sparseReconstruction.available,
+          registered_frame_ids: sparseReconstruction.registered_frame_ids ?? [],
+          metrics: sparseReconstruction.metrics,
+          scale_calibrated: sparseReconstruction.scale_calibrated,
+          warnings: collectWarnings('reconstruction', sparseReconstruction.warnings),
+          error: sparseReconstruction.error ?? null,
+        }
+      : null;
     const roomEstimation = estimationRaw
       ? {
           ...estimationRaw,
@@ -191,10 +205,65 @@ export class DemoAdapter implements RoomApi {
             : estimationRaw.scale_calibration,
         }
       : null;
+    const referenceCalibration = roomEstimation?.scale_calibration?.reference ?? null;
 
     const videoWarnings = collectWarnings('video', videoProcessing.warnings);
     const visualWarnings = collectWarnings('vision', visualAssets.warnings);
+    const reconstructionWarnings = sparseSummary?.warnings ?? [];
+    const estimationWarnings = collectWarnings('estimation', roomEstimation?.warnings);
     const sceneWarnings = collectWarnings('scene', scene.warnings);
+
+    const reconstructionStage: StageState = sparseSummary
+      ? sparseSummary.available
+        ? {
+            stage: 'reconstruction',
+            status: 'completed',
+            message: `${sparseSummary.metrics.registered_frames} registered frame(s), ${sparseSummary.metrics.point_count} point(s)`,
+            warnings: reconstructionWarnings,
+          }
+        : {
+            stage: 'reconstruction',
+            status: 'failed',
+            message: sparseSummary.error ?? 'Sparse reconstruction unavailable',
+            warnings: reconstructionWarnings,
+            error: {
+              code: 'RECONSTRUCTION_FAILED',
+              message: sparseSummary.error ?? 'Sparse reconstruction unavailable',
+            },
+          }
+      : {
+          stage: 'reconstruction',
+          status: 'skipped',
+          message: 'No sparse reconstruction artifact in the demo set',
+          warnings: [],
+        };
+
+    const estimationStage: StageState = roomEstimation
+      ? roomEstimation.available
+        ? {
+            stage: 'estimation',
+            status: 'completed',
+            message: 'Unverified visual estimate available (not user-confirmed)',
+            warnings: estimationWarnings,
+          }
+        : {
+            stage: 'estimation',
+            status: 'failed',
+            message: roomEstimation.error ?? 'Room estimation unavailable',
+            warnings: estimationWarnings,
+            error: {
+              code: 'ROOM_ESTIMATION_FAILED',
+              message: roomEstimation.error ?? 'Room estimation unavailable',
+            },
+          }
+      : {
+          stage: 'estimation',
+          status: 'pending',
+          message: sparseSummary?.available
+            ? 'Submit a two-point reference measurement for assisted room estimation'
+            : 'Sparse reconstruction unavailable; manual dimensions required',
+          warnings: [],
+        };
 
     const stages: StageState[] = [
       {
@@ -214,6 +283,8 @@ export class DemoAdapter implements RoomApi {
           ? null
           : { code: 'VISUAL_PROCESSING_FAILED', message: visualAssets.error ?? 'Visual assets unavailable' },
       },
+      reconstructionStage,
+      estimationStage,
       {
         stage: 'calibration',
         status: 'completed',
@@ -229,7 +300,13 @@ export class DemoAdapter implements RoomApi {
     ];
 
     const status: RoomStatus = 'ready';
-    const warnings = [...videoWarnings, ...visualWarnings, ...sceneWarnings];
+    const warnings = [
+      ...videoWarnings,
+      ...visualWarnings,
+      ...reconstructionWarnings,
+      ...estimationWarnings,
+      ...sceneWarnings,
+    ];
     const calibration: CalibrationRequest | null = {
       dimensions: scene.dimensions,
       reference_measurement: scene.reference_measurement ?? null,
@@ -248,7 +325,8 @@ export class DemoAdapter implements RoomApi {
       visual_assets: visualAssets,
       calibration,
       scene,
-      sparse_reconstruction: sparseReconstruction,
+      sparse_reconstruction: sparseSummary,
+      reference_calibration: referenceCalibration,
       room_estimation: roomEstimation,
     };
     return this.cached;
@@ -280,6 +358,12 @@ export class DemoAdapter implements RoomApi {
   async uploadVideo(_file: File): Promise<RoomDetail> {
     throw new BackendUnavailableError(
       'Video upload requires the FastAPI backend (POST /api/rooms), which is not connected. Demo mode can only load the existing generated demo-room artifacts.',
+    );
+  }
+
+  async putReferenceCalibration(_roomId: string, _request: ReferenceCalibration): Promise<RoomDetail> {
+    throw new BackendUnavailableError(
+      'Saving a reference calibration requires the FastAPI backend (PUT /api/rooms/{room_id}/reference-calibration), which is not connected. The local draft is validated only.',
     );
   }
 

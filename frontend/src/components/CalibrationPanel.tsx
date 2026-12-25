@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type {
   CalibrationRequest,
   DimensionAxis,
+  EstimatedRoomDimensions,
   RoomDetail,
   RoomDimensions,
   RoomScene,
@@ -17,8 +18,13 @@ import {
   type DimensionDraftPreview,
   type DimensionDraftSources,
 } from '../lib/calibration';
-import { formatFeet, formatMeters } from '../lib/units';
+import { formatFeet, formatFeetNonNegative, formatMeters } from '../lib/units';
 import { ProvenanceBadge, isUserSource } from './ProvenanceBadge';
+
+export interface EstimateDraftSeed {
+  dimensions: EstimatedRoomDimensions;
+  nonce: number;
+}
 
 interface CalibrationPanelProps {
   room: RoomDetail | null;
@@ -26,6 +32,8 @@ interface CalibrationPanelProps {
   mode: 'demo' | 'live';
   onDraftPreviewChange?: (preview: DimensionDraftPreview | null) => void;
   onApplyCalibration?: (request: CalibrationRequest) => Promise<void>;
+  estimateToApply?: EstimateDraftSeed | null;
+  onEstimateSeedApplied?: (nonce: number) => void;
 }
 
 function initialDraft(dimensions: RoomDimensions | null): {
@@ -54,6 +62,8 @@ export function CalibrationPanel({
   mode,
   onDraftPreviewChange,
   onApplyCalibration,
+  estimateToApply,
+  onEstimateSeedApplied,
 }: CalibrationPanelProps) {
   const sceneDimensions = scene?.dimensions ?? null;
   const baselineDimensions = sceneDimensions ?? room?.calibration?.dimensions ?? null;
@@ -116,18 +126,30 @@ export function CalibrationPanel({
     setApplyError(null);
   }
 
-  function useVisionEstimate() {
-    if (!visionEstimate) return;
+  function applyEstimateDraft(dimensions: EstimatedRoomDimensions) {
     setFeet({
-      width: metersToFeetInput(visionEstimate.width.value_m),
-      length: metersToFeetInput(visionEstimate.length.value_m),
-      height: metersToFeetInput(visionEstimate.height.value_m),
+      width: metersToFeetInput(dimensions.width.value_m),
+      length: metersToFeetInput(dimensions.length.value_m),
+      height: metersToFeetInput(dimensions.height.value_m),
     });
     // Accepting a visual estimate requires explicit user confirmation.
     setSources({ width: 'user_corrected', length: 'user_corrected', height: 'user_corrected' });
     setDraftDirty(true);
     setValidation(null);
     setApplyError(null);
+  }
+
+  useEffect(() => {
+    if (!estimateToApply) return;
+    applyEstimateDraft(estimateToApply.dimensions);
+    onEstimateSeedApplied?.(estimateToApply.nonce);
+    // Only apply when a new explicit seed from the reference panel arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estimateToApply?.nonce]);
+
+  function useVisionEstimate() {
+    if (!visionEstimate) return;
+    applyEstimateDraft(visionEstimate);
   }
 
   function handleValidate() {
@@ -228,7 +250,9 @@ export function CalibrationPanel({
                 <div key={key}>
                   <div className="muted-xs">{label}</div>
                   <div>{formatFeet(estimate.value_m)}</div>
-                  <div className="muted-xs">± {formatFeet(Math.max(estimate.uncertainty_m, 0.0001))}</div>
+                  <div className="muted-xs">
+                    ± {formatFeetNonNegative(estimate.uncertainty_m)}
+                  </div>
                 </div>
               );
             })}
@@ -243,7 +267,9 @@ export function CalibrationPanel({
         <div className="notice notice--muted">
           {estimation && !estimation.available
             ? `Vision estimate unavailable: ${estimation.error ?? 'no reliable estimate produced'}. Manual measurements are required.`
-            : 'No vision estimate artifact is present. Reference-based estimation requires the backend reconstruction/estimation API (not connected).'}
+            : mode === 'demo'
+              ? 'No vision estimate artifact is present in the demo assets. Reference-based estimation requires the FastAPI backend.'
+              : 'No vision estimate yet. Submit a two-point reference in the Frames tab to request an unverified estimate; manual dimensions remain required.'}
         </div>
       )}
 

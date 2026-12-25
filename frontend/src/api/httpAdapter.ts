@@ -6,6 +6,7 @@ import type {
   ErrorDetail,
   ExtractedFrame,
   ProcessingState,
+  ReferenceCalibration,
   RoomDetail,
   RoomScene,
   WallId,
@@ -149,6 +150,23 @@ export class HttpRoomApi implements RoomApi {
   async putCalibration(roomId: string, request: CalibrationRequest): Promise<RoomDetail> {
     const room = await this.request<RoomDetail>(
       `/api/rooms/${encodeURIComponent(roomId)}/calibration`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+      },
+    );
+    return rewriteRoomDetail(room, this.base);
+  }
+
+  async putReferenceCalibration(
+    roomId: string,
+    request: ReferenceCalibration,
+  ): Promise<RoomDetail> {
+    // 200 is a success even when room_estimation.available is false; a 409/422
+    // surfaces through RoomApiError as usual.
+    const room = await this.request<RoomDetail>(
+      `/api/rooms/${encodeURIComponent(roomId)}/reference-calibration`,
       {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },

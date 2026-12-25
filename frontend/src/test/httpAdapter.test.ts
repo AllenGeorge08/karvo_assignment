@@ -269,4 +269,90 @@ describe('HttpRoomApi', () => {
     expect(detail.scene?.glb.relative_path).toBe('scene/room.glb');
     expect(detail.scene?.glb.url).toBe('/api/rooms/room-5/glb');
   });
+
+  it('PUTs reference-calibration and treats available=false estimation as a 200 success', async () => {
+    const reference = {
+      frame_id: 'frame_0001',
+      point_a: { x_px: 10, y_px: 20 },
+      point_b: { x_px: 110, y_px: 20 },
+      known_length_m: 0.9144,
+      source: 'user_measured' as const,
+      label: 'Door width',
+    };
+    let capturedBody: unknown;
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('/api/rooms/room-6/reference-calibration');
+      expect(init?.method).toBe('PUT');
+      capturedBody = init?.body;
+      return jsonResponse({
+        ...makeRoom('room-6', 'awaiting_calibration'),
+        reference_calibration: reference,
+        sparse_reconstruction: {
+          room_id: 'room-6',
+          available: true,
+          registered_frame_ids: ['frame_0001'],
+          metrics: {
+            registered_frames: 1,
+            point_count: 10,
+            observation_count: 20,
+            mean_reprojection_error_px: 0.5,
+            median_reprojection_error_px: 0.4,
+          },
+          scale_calibrated: true,
+          warnings: [],
+          error: null,
+        },
+        room_estimation: {
+          room_id: 'room-6',
+          available: false,
+          dimensions: null,
+          scale_calibration: null,
+          planes: [],
+          points_total: 10,
+          points_used: 0,
+          warnings: [],
+          error: 'Insufficient planar support for a defensible room estimate',
+        },
+      });
+    }) as unknown as typeof fetch;
+
+    const adapter = new HttpRoomApi({ fetchImpl });
+    const updated = await adapter.putReferenceCalibration('room-6', reference);
+
+    expect(JSON.parse(String(capturedBody))).toEqual(reference);
+    expect(updated.status).toBe('awaiting_calibration');
+    expect(updated.reference_calibration).toEqual(reference);
+    expect(updated.sparse_reconstruction?.scale_calibrated).toBe(true);
+    expect(updated.room_estimation?.available).toBe(false);
+  });
+
+  it('surfaces rejected reference-calibration errors with their backend code', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(
+        {
+          error: {
+            code: 'INVALID_DIMENSIONS',
+            message: 'Reference endpoints do not match reconstructed points',
+          },
+        },
+        422,
+      ),
+    ) as unknown as typeof fetch;
+
+    const adapter = new HttpRoomApi({ fetchImpl });
+    await expect(
+      adapter.putReferenceCalibration('room-7', {
+        frame_id: 'frame_0001',
+        point_a: { x_px: 0, y_px: 0 },
+        point_b: { x_px: 10, y_px: 10 },
+        known_length_m: 1,
+        source: 'user_measured',
+        label: null,
+      }),
+    ).rejects.toMatchObject({
+      name: 'RoomApiError',
+      code: 'INVALID_DIMENSIONS',
+      status: 422,
+    });
+  });
 });

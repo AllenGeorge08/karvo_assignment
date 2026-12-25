@@ -49,6 +49,9 @@ class Settings:
     frame_interval_s: float = field(default_factory=lambda: _env_float("FRAME_INTERVAL_S", 1.0))
     max_frame_width: int = field(default_factory=lambda: _env_int("MAX_FRAME_WIDTH", 1280))
     max_keyframes: int = field(default_factory=lambda: _env_int("MAX_KEYFRAMES", 24))
+    assumed_horizontal_fov_deg: float = field(
+        default_factory=lambda: _env_float("ASSUMED_HORIZONTAL_FOV_DEG", 65.0)
+    )
     cors_origins: tuple[str, ...] = field(
         default_factory=lambda: _env_origins(
             "CORS_ORIGINS",

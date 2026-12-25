@@ -6,6 +6,7 @@ Implements the HTTP contract documented in ``architecture.md``:
 - GET    /api/rooms/{room_id}
 - GET    /api/rooms/{room_id}/status
 - GET    /api/rooms/{room_id}/assets/{relative_path:path}
+- PUT    /api/rooms/{room_id}/reference-calibration
 - PUT    /api/rooms/{room_id}/calibration
 - POST   /api/rooms/{room_id}/scene
 - GET    /api/rooms/{room_id}/scene
@@ -44,15 +45,21 @@ from app.schemas import (
     ErrorResponse,
     HealthResponse,
     ProcessingState,
+    ReferenceCalibration,
     RoomDetail,
+    RoomEstimationResult,
     RoomScene,
     RoomStatus,
+    SparseReconstructionResult,
     StageName,
     StageState,
     StageStatus,
+    WarningMessage,
 )
 from app.services.calibration import validate_calibration
 from app.services.geometry_estimator import GeometryError
+from app.services.reconstruction_calibration import calibrate_reconstruction_scale
+from app.services.room_estimation import estimate_room_dimensions
 from app.services.scene_generator import generate_scene
 from app.services.video_processor import SUPPORTED_VIDEO_EXTENSIONS
 from app.storage import RoomNotFoundError, RoomStore, validate_room_id
@@ -266,6 +273,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     message="Uploaded video queued for frame extraction",
                 ),
                 StageState(stage=StageName.VISION, status=StageStatus.PENDING),
+                StageState(stage=StageName.RECONSTRUCTION, status=StageStatus.PENDING),
+                StageState(stage=StageName.ESTIMATION, status=StageStatus.PENDING),
                 StageState(stage=StageName.CALIBRATION, status=StageStatus.PENDING),
                 StageState(stage=StageName.SCENE, status=StageStatus.PENDING),
             ],
@@ -322,6 +331,135 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         media_type, _ = mimetypes.guess_type(path.name)
         return FileResponse(path, media_type=media_type or "application/octet-stream")
+
+    def _unavailable_estimation(room_id: str, message: str) -> RoomEstimationResult:
+        return RoomEstimationResult(
+            room_id=room_id,
+            available=False,
+            warnings=[
+                WarningMessage(
+                    code="ROOM_ESTIMATION_FAILED",
+                    message=message,
+                    stage="estimation",
+                )
+            ],
+            error=message,
+        )
+
+    @app.put(
+        "/api/rooms/{room_id}/reference-calibration", response_model=RoomDetail
+    )
+    def put_reference_calibration(
+        room_id: str, request: ReferenceCalibration
+    ) -> RoomDetail:
+        """Store a user-supplied reference measurement and rerun estimation.
+
+        The reference is validated by matching its two pixel endpoints to
+        reconstructed points in the registered frame. Invalid references are
+        rejected and never persisted. When the reference is valid but the
+        reconstruction does not support an unambiguous room estimate, the
+        response still succeeds with ``room_estimation.available == false``
+        and an explicit error; manual dimensions remain required.
+        """
+
+        try:
+            validate_room_id(room_id)
+        except ValueError:
+            raise ApiError(404, ErrorCode.ROOM_NOT_FOUND, f"Room not found: {room_id}") from None
+        with store.room_lock(room_id):
+            room = _load_room_or_404(store, room_id)
+            if room.status not in {RoomStatus.AWAITING_CALIBRATION, RoomStatus.READY}:
+                raise ApiError(
+                    409,
+                    ErrorCode.INVALID_STATE,
+                    f"Reference calibration cannot be saved while room status is {room.status.value}",
+                    {"status": room.status.value},
+                )
+
+            room_dir = store.room_dir(room_id)
+            reconstruction_path = room_dir / "sparse_reconstruction.json"
+            try:
+                reconstruction = SparseReconstructionResult.model_validate_json(
+                    reconstruction_path.read_text(encoding="utf-8")
+                )
+            except (OSError, ValueError):
+                raise ApiError(
+                    409,
+                    ErrorCode.INVALID_STATE,
+                    "Sparse reconstruction is unavailable; reference calibration cannot be applied",
+                ) from None
+            if not reconstruction.available:
+                raise ApiError(
+                    409,
+                    ErrorCode.INVALID_STATE,
+                    "Sparse reconstruction is unavailable; reference calibration cannot be applied",
+                    {"error": reconstruction.error},
+                )
+
+            try:
+                scaled_reconstruction, _record = calibrate_reconstruction_scale(
+                    reconstruction, request
+                )
+            except GeometryError as exc:
+                status_code = 409 if exc.code is ErrorCode.INVALID_STATE else 422
+                raise ApiError(status_code, exc.code, exc.message, exc.details) from exc
+
+            (room_dir / "sparse_reconstruction_calibrated.json").write_text(
+                scaled_reconstruction.model_dump_json(indent=2), encoding="utf-8"
+            )
+
+            try:
+                estimation = estimate_room_dimensions(
+                    room_id, reconstruction, request
+                )
+            except Exception as exc:
+                logger.exception("Unexpected room estimation failure for %s", room_id)
+                estimation = _unavailable_estimation(
+                    room_id, f"Unexpected room estimation failure: {exc}"
+                )
+
+            (room_dir / "room_estimation.json").write_text(
+                estimation.model_dump_json(indent=2), encoding="utf-8"
+            )
+
+            room.reference_calibration = request.model_copy(deep=True)
+            room.room_estimation = estimation
+            if room.sparse_reconstruction is not None:
+                room.sparse_reconstruction = room.sparse_reconstruction.model_copy(
+                    update={"scale_calibrated": True}
+                )
+            if estimation.available and estimation.dimensions is not None:
+                dims = estimation.dimensions
+                _set_stage(
+                    room,
+                    StageName.ESTIMATION,
+                    StageStatus.COMPLETED,
+                    message=(
+                        "Unverified visual estimate: "
+                        f"width {dims.width.value_m:.2f} m, "
+                        f"length {dims.length.value_m:.2f} m, "
+                        f"height {dims.height.value_m:.2f} m"
+                    ),
+                    warnings=estimation.warnings,
+                    error=None,
+                )
+            else:
+                message = estimation.error or "Room estimation unavailable"
+                _set_stage(
+                    room,
+                    StageName.ESTIMATION,
+                    StageStatus.FAILED,
+                    message=message,
+                    warnings=estimation.warnings,
+                    error=ErrorDetail(
+                        code=ErrorCode.ROOM_ESTIMATION_FAILED, message=message
+                    ),
+                )
+            room.error = None
+            room.updated_at = utcnow()
+            sync_room_warnings(room)
+            store.save_room(room)
+            return room
 
     @app.put("/api/rooms/{room_id}/calibration", response_model=RoomDetail)
     def put_calibration(room_id: str, request: CalibrationRequest) -> RoomDetail:

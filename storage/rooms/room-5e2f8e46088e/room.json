@@ -1,0 +1,657 @@
+{
+  "room_id": "room-5e2f8e46088e",
+  "status": "ready",
+  "stages": [
+    {
+      "stage": "video",
+      "status": "completed",
+      "message": "19 extracted frame(s), 10 keyframe(s)",
+      "warnings": [
+        {
+          "code": "NEAR_DUPLICATE_FRAMES_REMOVED",
+          "message": "9 near-duplicate frame(s) removed",
+          "stage": "video"
+        }
+      ],
+      "error": null
+    },
+    {
+      "stage": "vision",
+      "status": "completed",
+      "message": "1 panorama(s), 10 wall candidate(s)",
+      "warnings": [],
+      "error": null
+    },
+    {
+      "stage": "reconstruction",
+      "status": "completed",
+      "message": "10 registered frame(s), 262 point(s)",
+      "warnings": [],
+      "error": null
+    },
+    {
+      "stage": "estimation",
+      "status": "pending",
+      "message": "Submit a two-point reference measurement for assisted room estimation",
+      "warnings": [],
+      "error": null
+    },
+    {
+      "stage": "calibration",
+      "status": "completed",
+      "message": "User-confirmed dimensions saved in meters",
+      "warnings": [],
+      "error": null
+    },
+    {
+      "stage": "scene",
+      "status": "completed",
+      "message": "GLB exported (4996 bytes)",
+      "warnings": [
+        {
+          "code": "UNLABELED_WALL_CANDIDATES_IGNORED",
+          "message": "Ignored 10 wall candidate(s) without an explicit wall orientation; orientations are not fabricated.",
+          "stage": "scene"
+        },
+        {
+          "code": "TEXTURE_FALLBACK_USED",
+          "message": "Neutral materials used for surfaces without explicit textures: floor, ceiling, wall_x_min, wall_x_max, wall_z_min, wall_z_max",
+          "stage": "scene"
+        }
+      ],
+      "error": null
+    }
+  ],
+  "warnings": [
+    {
+      "code": "NEAR_DUPLICATE_FRAMES_REMOVED",
+      "message": "9 near-duplicate frame(s) removed",
+      "stage": "video"
+    },
+    {
+      "code": "UNLABELED_WALL_CANDIDATES_IGNORED",
+      "message": "Ignored 10 wall candidate(s) without an explicit wall orientation; orientations are not fabricated.",
+      "stage": "scene"
+    },
+    {
+      "code": "TEXTURE_FALLBACK_USED",
+      "message": "Neutral materials used for surfaces without explicit textures: floor, ceiling, wall_x_min, wall_x_max, wall_z_min, wall_z_max",
+      "stage": "scene"
+    }
+  ],
+  "error": null,
+  "updated_at": "2026-12-25T04:51:20.804309Z",
+  "created_at": "2026-12-25T04:50:51.861954Z",
+  "video": {
+    "filename": "video.mp4",
+    "content_type": "video/mp4",
+    "size_bytes": 30849784,
+    "duration_s": 18.651667,
+    "width": 3840,
+    "height": 2160,
+    "fps": 29.97002997002997,
+    "codec": "h264"
+  },
+  "video_processing": {
+    "room_id": "room-5e2f8e46088e",
+    "video": {
+      "filename": "video.mp4",
+      "content_type": "video/mp4",
+      "size_bytes": 30849784,
+      "duration_s": 18.651667,
+      "width": 3840,
+      "height": 2160,
+      "fps": 29.97002997002997,
+      "codec": "h264"
+    },
+    "extracted_frames": [
+      {
+        "frame_id": "frame_0001",
+        "timestamp_s": 0.0,
+        "image": {
+          "relative_path": "frames/frame_0001.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0001.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 417.5304663148056
+      },
+      {
+        "frame_id": "frame_0002",
+        "timestamp_s": 1.0010000000000001,
+        "image": {
+          "relative_path": "frames/frame_0002.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0002.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 419.5546682689797
+      },
+      {
+        "frame_id": "frame_0003",
+        "timestamp_s": 2.0020000000000002,
+        "image": {
+          "relative_path": "frames/frame_0003.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0003.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 432.27053384737434
+      },
+      {
+        "frame_id": "frame_0004",
+        "timestamp_s": 3.003,
+        "image": {
+          "relative_path": "frames/frame_0004.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0004.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 431.77597672124676
+      },
+      {
+        "frame_id": "frame_0005",
+        "timestamp_s": 4.0040000000000004,
+        "image": {
+          "relative_path": "frames/frame_0005.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0005.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 420.3028481626111
+      },
+      {
+        "frame_id": "frame_0006",
+        "timestamp_s": 5.005,
+        "image": {
+          "relative_path": "frames/frame_0006.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0006.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 420.7988589279728
+      },
+      {
+        "frame_id": "frame_0007",
+        "timestamp_s": 6.006,
+        "image": {
+          "relative_path": "frames/frame_0007.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0007.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 422.93896763235966
+      },
+      {
+        "frame_id": "frame_0008",
+        "timestamp_s": 7.007000000000001,
+        "image": {
+          "relative_path": "frames/frame_0008.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0008.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 405.0878303509924
+      },
+      {
+        "frame_id": "frame_0009",
+        "timestamp_s": 8.008000000000001,
+        "image": {
+          "relative_path": "frames/frame_0009.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0009.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 402.8380228667789
+      },
+      {
+        "frame_id": "frame_0010",
+        "timestamp_s": 9.009,
+        "image": {
+          "relative_path": "frames/frame_0010.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0010.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 416.1842372503587
+      },
+      {
+        "frame_id": "frame_0011",
+        "timestamp_s": 10.01,
+        "image": {
+          "relative_path": "frames/frame_0011.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0011.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 416.9358000196245
+      },
+      {
+        "frame_id": "frame_0012",
+        "timestamp_s": 11.011000000000001,
+        "image": {
+          "relative_path": "frames/frame_0012.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0012.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 404.5874123755137
+      },
+      {
+        "frame_id": "frame_0013",
+        "timestamp_s": 12.012,
+        "image": {
+          "relative_path": "frames/frame_0013.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0013.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 426.8626967886277
+      },
+      {
+        "frame_id": "frame_0014",
+        "timestamp_s": 13.013,
+        "image": {
+          "relative_path": "frames/frame_0014.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0014.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 423.1606311787923
+      },
+      {
+        "frame_id": "frame_0015",
+        "timestamp_s": 14.014000000000001,
+        "image": {
+          "relative_path": "frames/frame_0015.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0015.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 426.7250650888655
+      },
+      {
+        "frame_id": "frame_0016",
+        "timestamp_s": 15.015,
+        "image": {
+          "relative_path": "frames/frame_0016.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0016.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 449.21223713738715
+      },
+      {
+        "frame_id": "frame_0017",
+        "timestamp_s": 16.016000000000002,
+        "image": {
+          "relative_path": "frames/frame_0017.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0017.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 452.30441536185185
+      },
+      {
+        "frame_id": "frame_0018",
+        "timestamp_s": 16.983633333333334,
+        "image": {
+          "relative_path": "frames/frame_0018.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0018.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 453.9458812183509
+      },
+      {
+        "frame_id": "frame_0019",
+        "timestamp_s": 17.984633333333335,
+        "image": {
+          "relative_path": "frames/frame_0019.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0019.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 462.2310475427651
+      }
+    ],
+    "selected_frames": [
+      {
+        "frame_id": "frame_0001",
+        "timestamp_s": 0.0,
+        "image": {
+          "relative_path": "frames/frame_0001.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0001.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 417.5304663148056
+      },
+      {
+        "frame_id": "frame_0002",
+        "timestamp_s": 1.0010000000000001,
+        "image": {
+          "relative_path": "frames/frame_0002.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0002.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 419.5546682689797
+      },
+      {
+        "frame_id": "frame_0004",
+        "timestamp_s": 3.003,
+        "image": {
+          "relative_path": "frames/frame_0004.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0004.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 431.77597672124676
+      },
+      {
+        "frame_id": "frame_0006",
+        "timestamp_s": 5.005,
+        "image": {
+          "relative_path": "frames/frame_0006.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0006.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 420.7988589279728
+      },
+      {
+        "frame_id": "frame_0008",
+        "timestamp_s": 7.007000000000001,
+        "image": {
+          "relative_path": "frames/frame_0008.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0008.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 405.0878303509924
+      },
+      {
+        "frame_id": "frame_0010",
+        "timestamp_s": 9.009,
+        "image": {
+          "relative_path": "frames/frame_0010.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0010.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 416.1842372503587
+      },
+      {
+        "frame_id": "frame_0012",
+        "timestamp_s": 11.011000000000001,
+        "image": {
+          "relative_path": "frames/frame_0012.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0012.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 404.5874123755137
+      },
+      {
+        "frame_id": "frame_0014",
+        "timestamp_s": 13.013,
+        "image": {
+          "relative_path": "frames/frame_0014.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0014.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 423.1606311787923
+      },
+      {
+        "frame_id": "frame_0016",
+        "timestamp_s": 15.015,
+        "image": {
+          "relative_path": "frames/frame_0016.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0016.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 449.21223713738715
+      },
+      {
+        "frame_id": "frame_0018",
+        "timestamp_s": 16.983633333333334,
+        "image": {
+          "relative_path": "frames/frame_0018.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/frames/frame_0018.jpg"
+        },
+        "width": 1280,
+        "height": 720,
+        "blur_score": 453.9458812183509
+      }
+    ],
+    "warnings": [
+      {
+        "code": "NEAR_DUPLICATE_FRAMES_REMOVED",
+        "message": "9 near-duplicate frame(s) removed",
+        "stage": "video"
+      }
+    ]
+  },
+  "visual_assets": {
+    "room_id": "room-5e2f8e46088e",
+    "available": true,
+    "panoramas": [
+      {
+        "panorama_id": "panorama_0001",
+        "image": {
+          "relative_path": "vision/panorama_0001.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/vision/panorama_0001.jpg"
+        },
+        "width": 1036,
+        "height": 580,
+        "source_frame_ids": [
+          "frame_0001",
+          "frame_0002",
+          "frame_0004",
+          "frame_0006",
+          "frame_0008",
+          "frame_0010",
+          "frame_0012",
+          "frame_0014",
+          "frame_0016",
+          "frame_0018"
+        ]
+      }
+    ],
+    "wall_candidates": [
+      {
+        "candidate_id": "wall_0001",
+        "frame_id": "frame_0001",
+        "wall": null,
+        "image": {
+          "relative_path": "vision/wall_0001.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/vision/wall_0001.jpg"
+        },
+        "note": "2D wall-view frame candidate from timestamp 0.000s; wall orientation not established"
+      },
+      {
+        "candidate_id": "wall_0002",
+        "frame_id": "frame_0002",
+        "wall": null,
+        "image": {
+          "relative_path": "vision/wall_0002.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/vision/wall_0002.jpg"
+        },
+        "note": "2D wall-view frame candidate from timestamp 1.001s; wall orientation not established"
+      },
+      {
+        "candidate_id": "wall_0003",
+        "frame_id": "frame_0004",
+        "wall": null,
+        "image": {
+          "relative_path": "vision/wall_0003.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/vision/wall_0003.jpg"
+        },
+        "note": "2D wall-view frame candidate from timestamp 3.003s; wall orientation not established"
+      },
+      {
+        "candidate_id": "wall_0004",
+        "frame_id": "frame_0006",
+        "wall": null,
+        "image": {
+          "relative_path": "vision/wall_0004.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/vision/wall_0004.jpg"
+        },
+        "note": "2D wall-view frame candidate from timestamp 5.005s; wall orientation not established"
+      },
+      {
+        "candidate_id": "wall_0005",
+        "frame_id": "frame_0008",
+        "wall": null,
+        "image": {
+          "relative_path": "vision/wall_0005.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/vision/wall_0005.jpg"
+        },
+        "note": "2D wall-view frame candidate from timestamp 7.007s; wall orientation not established"
+      },
+      {
+        "candidate_id": "wall_0006",
+        "frame_id": "frame_0010",
+        "wall": null,
+        "image": {
+          "relative_path": "vision/wall_0006.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/vision/wall_0006.jpg"
+        },
+        "note": "2D wall-view frame candidate from timestamp 9.009s; wall orientation not established"
+      },
+      {
+        "candidate_id": "wall_0007",
+        "frame_id": "frame_0012",
+        "wall": null,
+        "image": {
+          "relative_path": "vision/wall_0007.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/vision/wall_0007.jpg"
+        },
+        "note": "2D wall-view frame candidate from timestamp 11.011s; wall orientation not established"
+      },
+      {
+        "candidate_id": "wall_0008",
+        "frame_id": "frame_0014",
+        "wall": null,
+        "image": {
+          "relative_path": "vision/wall_0008.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/vision/wall_0008.jpg"
+        },
+        "note": "2D wall-view frame candidate from timestamp 13.013s; wall orientation not established"
+      },
+      {
+        "candidate_id": "wall_0009",
+        "frame_id": "frame_0016",
+        "wall": null,
+        "image": {
+          "relative_path": "vision/wall_0009.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/vision/wall_0009.jpg"
+        },
+        "note": "2D wall-view frame candidate from timestamp 15.015s; wall orientation not established"
+      },
+      {
+        "candidate_id": "wall_0010",
+        "frame_id": "frame_0018",
+        "wall": null,
+        "image": {
+          "relative_path": "vision/wall_0010.jpg",
+          "url": "/api/rooms/room-5e2f8e46088e/assets/vision/wall_0010.jpg"
+        },
+        "note": "2D wall-view frame candidate from timestamp 16.984s; wall orientation not established"
+      }
+    ],
+    "warnings": [],
+    "error": null
+  },
+  "sparse_reconstruction": {
+    "room_id": "room-5e2f8e46088e",
+    "available": true,
+    "registered_frame_ids": [
+      "frame_0002",
+      "frame_0006",
+      "frame_0004",
+      "frame_0008",
+      "frame_0010",
+      "frame_0012",
+      "frame_0001",
+      "frame_0014",
+      "frame_0016",
+      "frame_0018"
+    ],
+    "metrics": {
+      "registered_frames": 10,
+      "point_count": 262,
+      "observation_count": 886,
+      "mean_reprojection_error_px": 0.8417226613317191,
+      "median_reprojection_error_px": 0.5606495838486805
+    },
+    "scale_calibrated": false,
+    "warnings": [],
+    "error": null
+  },
+  "reference_calibration": null,
+  "room_estimation": null,
+  "calibration": {
+    "dimensions": {
+      "width": {
+        "value_m": 3.048,
+        "source": "user_corrected",
+        "note": null
+      },
+      "length": {
+        "value_m": 2.4384,
+        "source": "user_corrected",
+        "note": null
+      },
+      "height": {
+        "value_m": 1.524,
+        "source": "user_corrected",
+        "note": null
+      }
+    },
+    "reference_measurement": null
+  },
+  "scene": {
+    "room_id": "room-5e2f8e46088e",
+    "dimensions": {
+      "width": {
+        "value_m": 3.048,
+        "source": "user_corrected",
+        "note": null
+      },
+      "length": {
+        "value_m": 2.4384,
+        "source": "user_corrected",
+        "note": null
+      },
+      "height": {
+        "value_m": 1.524,
+        "source": "user_corrected",
+        "note": null
+      }
+    },
+    "reference_measurement": null,
+    "wall_textures": {},
+    "glb": {
+      "relative_path": "scene/room.glb",
+      "url": "/api/rooms/room-5e2f8e46088e/glb"
+    },
+    "glb_size_bytes": 4996,
+    "generated_at": "2026-12-25T04:51:20.783077Z",
+    "warnings": [
+      {
+        "code": "UNLABELED_WALL_CANDIDATES_IGNORED",
+        "message": "Ignored 10 wall candidate(s) without an explicit wall orientation; orientations are not fabricated.",
+        "stage": "scene"
+      },
+      {
+        "code": "TEXTURE_FALLBACK_USED",
+        "message": "Neutral materials used for surfaces without explicit textures: floor, ceiling, wall_x_min, wall_x_max, wall_z_min, wall_z_max",
+        "stage": "scene"
+      }
+    ]
+  }
+}

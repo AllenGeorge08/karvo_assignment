@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -13,11 +14,15 @@ import trimesh
 from fastapi.testclient import TestClient
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-if str(BACKEND_DIR) not in sys.path:
-    sys.path.insert(0, str(BACKEND_DIR))
+TESTS_DIR = Path(__file__).resolve().parent
+for _path in (BACKEND_DIR, TESTS_DIR):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from app.config import Settings  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.schemas import SparseReconstructionSummary  # noqa: E402
+from test_room_estimation import make_room_reconstruction  # noqa: E402
 
 
 def _moving_frame(index: int, size: tuple[int, int] = (320, 240)) -> np.ndarray:
@@ -283,3 +288,179 @@ def test_cors_allows_local_frontend_origin(tmp_path: Path) -> None:
     )
     assert response.status_code == 200
     assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+
+def _inject_reconstruction(client: TestClient, room_id: str, reconstruction):
+    store = client.app.state.store
+    stored = reconstruction.model_copy(update={"room_id": room_id})
+    room_dir = store.room_dir(room_id)
+    (room_dir / "sparse_reconstruction.json").write_text(
+        stored.model_dump_json(indent=2), encoding="utf-8"
+    )
+    with store.room_lock(room_id):
+        room = store.load_room(room_id)
+        room.sparse_reconstruction = SparseReconstructionSummary.from_result(stored)
+        store.save_room(room)
+    return stored
+
+
+def test_reference_calibration_estimates_room_and_persists_provenance(
+    tmp_path: Path,
+) -> None:
+    client = _client(tmp_path)
+    upload = _upload_video(client, _make_video_bytes(tmp_path, duration_s=1.2))
+    assert upload.status_code == 201
+    room_id = upload.json()["room_id"]
+    _wait_for_status(client, room_id, {"awaiting_calibration", "failed"})
+
+    reconstruction, reference = make_room_reconstruction()
+    _inject_reconstruction(client, room_id, reconstruction)
+
+    response = client.put(
+        f"/api/rooms/{room_id}/reference-calibration",
+        json=reference.model_dump(mode="json"),
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "awaiting_calibration"
+    assert body["reference_calibration"]["known_length_m"] == pytest.approx(
+        reference.known_length_m
+    )
+    assert body["sparse_reconstruction"]["scale_calibrated"] is True
+    estimation = body["room_estimation"]
+    assert estimation["available"] is True
+    dimensions = estimation["dimensions"]
+    assert dimensions["width"]["value_m"] == pytest.approx(3.0, abs=0.1)
+    assert dimensions["length"]["value_m"] == pytest.approx(5.0, abs=0.1)
+    assert dimensions["height"]["value_m"] == pytest.approx(2.5, abs=0.1)
+    for axis in ("width", "length", "height"):
+        assert dimensions[axis]["source"] == "vision_estimated"
+        assert dimensions[axis]["verified"] is False
+    assert estimation["scale_calibration"]["reference"]["frame_id"] == "frame_0001"
+    estimation_stage = next(
+        stage for stage in body["stages"] if stage["stage"] == "estimation"
+    )
+    assert estimation_stage["status"] == "completed"
+
+    room_dir = tmp_path / "storage" / "rooms" / room_id
+    assert (room_dir / "room_estimation.json").is_file()
+    calibrated_path = room_dir / "sparse_reconstruction_calibrated.json"
+    assert calibrated_path.is_file()
+    calibrated = json.loads(calibrated_path.read_text(encoding="utf-8"))
+    assert calibrated["scale_calibrated"] is True
+
+    # The estimate is not a user-confirmed calibration: scene generation still
+    # requires explicit user-confirmed dimensions.
+    scene_response = client.post(f"/api/rooms/{room_id}/scene")
+    assert scene_response.status_code == 409
+    assert scene_response.json()["error"]["code"] == "CALIBRATION_REQUIRED"
+
+
+def test_reference_calibration_rejects_invalid_reference_and_keeps_previous(
+    tmp_path: Path,
+) -> None:
+    client = _client(tmp_path)
+    upload = _upload_video(client, _make_video_bytes(tmp_path, duration_s=1.2))
+    room_id = upload.json()["room_id"]
+    _wait_for_status(client, room_id, {"awaiting_calibration", "failed"})
+
+    reconstruction, reference = make_room_reconstruction()
+    _inject_reconstruction(client, room_id, reconstruction)
+    first = client.put(
+        f"/api/rooms/{room_id}/reference-calibration",
+        json=reference.model_dump(mode="json"),
+    )
+    assert first.status_code == 200, first.text
+    original_estimation = first.json()["room_estimation"]
+    original_reference = first.json()["reference_calibration"]
+
+    bad_payload = reference.model_dump(mode="json")
+    bad_payload["frame_id"] = "missing_frame"
+    bad = client.put(
+        f"/api/rooms/{room_id}/reference-calibration", json=bad_payload
+    )
+    assert bad.status_code == 422, bad.text
+    assert bad.json()["error"]["code"] == "CALIBRATION_REQUIRED"
+
+    vision_source = reference.model_dump(mode="json")
+    vision_source["source"] = "vision_estimated"
+    rejected_source = client.put(
+        f"/api/rooms/{room_id}/reference-calibration", json=vision_source
+    )
+    assert rejected_source.status_code == 422
+    assert rejected_source.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    room = client.get(f"/api/rooms/{room_id}").json()
+    assert room["reference_calibration"] == original_reference
+    assert room["room_estimation"] == original_estimation
+
+
+def test_reference_calibration_unavailable_reconstruction_and_uncertain_room(
+    tmp_path: Path,
+) -> None:
+    client = _client(tmp_path)
+    upload = _upload_video(client, _make_video_bytes(tmp_path, duration_s=1.2))
+    room_id = upload.json()["room_id"]
+    _wait_for_status(client, room_id, {"awaiting_calibration", "failed"})
+
+    # No reconstruction artifact at all -> explicit invalid state.
+    missing = client.put(
+        f"/api/rooms/{room_id}/reference-calibration",
+        json={
+            "frame_id": "frame_0001",
+            "point_a": {"x_px": 220, "y_px": 340},
+            "point_b": {"x_px": 900, "y_px": 180},
+            "known_length_m": 2.0,
+            "source": "user_measured",
+        },
+    )
+    assert missing.status_code == 409
+    assert missing.json()["error"]["code"] == "INVALID_STATE"
+
+    # Valid reference but ambiguous geometry -> 200 with available=false and
+    # manual fallback still allowed.
+    partial, reference = make_room_reconstruction(
+        include_planes=("floor", "ceiling")
+    )
+    _inject_reconstruction(client, room_id, partial)
+    response = client.put(
+        f"/api/rooms/{room_id}/reference-calibration",
+        json=reference.model_dump(mode="json"),
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "awaiting_calibration"
+    assert body["room_estimation"]["available"] is False
+    assert body["room_estimation"]["dimensions"] is None
+    assert body["room_estimation"]["error"]
+    estimation_stage = next(
+        stage for stage in body["stages"] if stage["stage"] == "estimation"
+    )
+    assert estimation_stage["status"] == "failed"
+    assert estimation_stage["error"]["code"] == "ROOM_ESTIMATION_FAILED"
+
+    manual = client.put(
+        f"/api/rooms/{room_id}/calibration", json=_calibration_payload()
+    )
+    assert manual.status_code == 200, manual.text
+
+
+def test_reference_calibration_rejected_on_failed_room(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    upload = _upload_video(
+        client, b"not a real video", filename="broken.mp4", content_type="video/mp4"
+    )
+    room_id = upload.json()["room_id"]
+    _wait_for_status(client, room_id, {"failed"})
+    response = client.put(
+        f"/api/rooms/{room_id}/reference-calibration",
+        json={
+            "frame_id": "frame_0001",
+            "point_a": {"x_px": 10, "y_px": 10},
+            "point_b": {"x_px": 100, "y_px": 100},
+            "known_length_m": 1.0,
+            "source": "user_measured",
+        },
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "INVALID_STATE"

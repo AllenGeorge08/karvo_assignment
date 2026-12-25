@@ -294,4 +294,142 @@ describe('App live flow', () => {
     expect(refreshAfterFailure).toBe(true);
     expect(screen.getByTestId('viewer-mock')).toHaveAttribute('data-glb-url', '');
   });
+
+  it('saves a reference, shows the unverified estimate, and applies it only after user confirmation', async () => {
+    const roomId = 'room-ref-1';
+    const reference = {
+      frame_id: 'frame_0001',
+      point_a: { x_px: 100, y_px: 100 },
+      point_b: { x_px: 200, y_px: 100 },
+      known_length_m: 0.9144,
+      source: 'user_measured',
+      label: 'Reference distance',
+    };
+    const estimateDims = {
+      width: { value_m: 3.048, source: 'vision_estimated' as const, uncertainty_m: 0.15, verified: false as const },
+      length: { value_m: 6.096, source: 'vision_estimated' as const, uncertainty_m: 0.3, verified: false as const },
+      height: { value_m: 2.4384, source: 'vision_estimated' as const, uncertainty_m: 0.08, verified: false as const },
+    };
+    let calibrationBody: unknown = null;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const method = init?.method ?? 'GET';
+      if (url === '/api/rooms' && method === 'POST') {
+        return jsonResponse(awaitingRoom(roomId), 201);
+      }
+      if (url === `/api/rooms/${roomId}` && method === 'GET') {
+        return jsonResponse(awaitingRoom(roomId));
+      }
+      if (url === `/api/rooms/${roomId}/reference-calibration` && method === 'PUT') {
+        return jsonResponse({
+          ...awaitingRoom(roomId),
+          reference_calibration: reference,
+          sparse_reconstruction: {
+            room_id: roomId,
+            available: true,
+            registered_frame_ids: ['frame_0001'],
+            metrics: {
+              registered_frames: 1,
+              point_count: 12,
+              observation_count: 24,
+              mean_reprojection_error_px: 0.4,
+              median_reprojection_error_px: 0.3,
+            },
+            scale_calibrated: true,
+            warnings: [],
+            error: null,
+          },
+          room_estimation: {
+            room_id: roomId,
+            available: true,
+            dimensions: estimateDims,
+            scale_calibration: {
+              reference,
+              scale_factor: 1.2,
+              unscaled_distance: 0.762,
+              matched_point_ids: ['p1', 'p2'],
+              endpoint_match_errors_px: [0.2, 0.3],
+            },
+            planes: [],
+            points_total: 12,
+            points_used: 10,
+            warnings: [],
+            error: null,
+          },
+        });
+      }
+      if (url === `/api/rooms/${roomId}/calibration` && method === 'PUT') {
+        calibrationBody = JSON.parse(String(init?.body));
+        return jsonResponse({
+          ...awaitingRoom(roomId),
+          reference_calibration: reference,
+          calibration: calibrationBody,
+        });
+      }
+      if (url === `/api/rooms/${roomId}/scene` && method === 'POST') {
+        return jsonResponse(readyRoom(roomId));
+      }
+      return jsonResponse({ error: { code: 'ROOM_NOT_FOUND', message: 'missing' } }, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+    const file = new File(['video-bytes'], 'tour.mp4', { type: 'video/mp4' });
+    fireEvent.change(screen.getByTestId('upload-input'), { target: { files: [file] } });
+    fireEvent.click(screen.getByTestId('upload-process-button'));
+
+    await waitFor(
+      () => expect(screen.getByTestId('room-status')).toHaveTextContent('Awaiting calibration'),
+      { timeout: 2000 },
+    );
+
+    fireEvent.click(screen.getByTestId('tab-frames'));
+    const preview = await screen.findByTestId('frame-preview');
+    vi.spyOn(preview, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 640,
+      bottom: 360,
+      width: 640,
+      height: 360,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    fireEvent.click(preview, { clientX: 100, clientY: 100 });
+    fireEvent.click(preview, { clientX: 200, clientY: 100 });
+    expect(await screen.findByTestId('reference-valid')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('apply-reference'));
+    const estimateCard = await screen.findByTestId('reference-estimate');
+    expect(estimateCard).toHaveTextContent('10.00 ft');
+    expect(estimateCard).toHaveTextContent('± 0.49 ft');
+    expect(estimateCard).toHaveTextContent(/never satisfy/i);
+
+    fireEvent.click(screen.getByTestId('use-reference-estimate'));
+    await waitFor(() => expect(screen.getByTestId('draft-width')).toHaveValue(10));
+    expect((screen.getByLabelText('Width (X) provenance') as HTMLSelectElement).value).toBe(
+      'user_corrected',
+    );
+
+    fireEvent.click(screen.getByTestId('apply-calibration'));
+    await waitFor(
+      () => expect(screen.getByTestId('room-status')).toHaveTextContent('Ready'),
+      { timeout: 2000 },
+    );
+    const payload = calibrationBody as {
+      dimensions: Record<'width' | 'length' | 'height', { value_m: number; source: string }>;
+    };
+    expect(payload.dimensions.width.value_m).toBeCloseTo(3.048, 6);
+    expect(payload.dimensions.width.source).toBe('user_corrected');
+    expect(payload.dimensions.length.source).toBe('user_corrected');
+    expect(payload.dimensions.height.source).toBe('user_corrected');
+
+    const referenceCall = (fetchMock.mock.calls as Array<[RequestInfo | URL, RequestInit?]>).find(
+      ([url, init]) =>
+        String(url) === `/api/rooms/${roomId}/reference-calibration` && init?.method === 'PUT',
+    );
+    expect(referenceCall).toBeDefined();
+    expect(JSON.parse(String(referenceCall?.[1]?.body))).toEqual(reference);
+  });
 });

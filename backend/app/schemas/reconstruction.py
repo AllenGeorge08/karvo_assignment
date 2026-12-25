@@ -162,6 +162,40 @@ class SparseReconstructionResult(BaseModel):
     error: str | None = None
 
 
+class SparseReconstructionSummary(BaseModel):
+    """Compact SfM status for RoomDetail.
+
+    The full point cloud, cameras and observations are persisted alongside room
+    storage and are not repeated in every room-state response.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    room_id: str = Field(min_length=1)
+    available: bool
+    registered_frame_ids: list[str] = Field(default_factory=list)
+    metrics: SparseReconstructionMetrics
+    scale_calibrated: bool = False
+    warnings: list[WarningMessage] = Field(default_factory=list)
+    error: str | None = None
+
+    @classmethod
+    def from_result(cls, result: SparseReconstructionResult) -> "SparseReconstructionSummary":
+        if not isinstance(result, SparseReconstructionResult):
+            raise TypeError("result must be a SparseReconstructionResult")
+        return cls(
+            room_id=result.room_id,
+            available=result.available,
+            registered_frame_ids=list(result.registered_frame_ids),
+            metrics=result.metrics.model_copy(deep=True),
+            scale_calibrated=result.scale_calibrated,
+            warnings=[
+                warning.model_copy(deep=True) for warning in result.warnings
+            ],
+            error=result.error,
+        )
+
+
 class ScaleCalibrationRecord(BaseModel):
     """Record of how a reference measurement scaled a reconstruction."""
 

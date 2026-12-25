@@ -1,23 +1,43 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ExtractedFrame, PixelPoint, UserMeasurementSource } from '../api/types';
-import { buildReferenceCalibration, pixelDistancePx } from '../lib/calibration';
-import { feetToMeters, formatFeet } from '../lib/units';
+import type {
+  EstimatedRoomDimensions,
+  ExtractedFrame,
+  PixelPoint,
+  ReferenceCalibration,
+  RoomDetail,
+  UserMeasurementSource,
+} from '../api/types';
+import {
+  buildReferenceCalibration,
+  DIMENSION_AXES,
+  pixelDistancePx,
+} from '../lib/calibration';
+import { feetToMeters, formatFeet, formatFeetNonNegative, formatMeters } from '../lib/units';
 import { FrameInspector } from './FrameInspector';
+import { ProvenanceBadge } from './ProvenanceBadge';
 
 interface ReferenceCalibrationPanelProps {
   frames: ExtractedFrame[];
   selectedFrameIds: Set<string>;
+  room: RoomDetail | null;
+  mode: 'demo' | 'live';
+  onSubmitReferenceCalibration?: (request: ReferenceCalibration) => Promise<void>;
+  onUseEstimateInCalibration?: (dimensions: EstimatedRoomDimensions) => void;
 }
 
 /**
  * Two-point reference calibration on an extracted frame. Validates the shared
  * ReferenceCalibration contract shape; the UI enters feet and converts exactly
- * to meters (1 ft = 0.3048 m). No estimate is fabricated because no estimation
- * API is connected.
+ * to meters (1 ft = 0.3048 m). In live mode the validated payload is submitted
+ * to PUT /api/rooms/{room_id}/reference-calibration through the App handler.
  */
 export function ReferenceCalibrationPanel({
   frames,
   selectedFrameIds,
+  room,
+  mode,
+  onSubmitReferenceCalibration,
+  onUseEstimateInCalibration,
 }: ReferenceCalibrationPanelProps) {
   const defaultFrameId = useMemo(() => {
     const firstSelected = frames.find((frame) => selectedFrameIds.has(frame.frame_id));
@@ -30,6 +50,9 @@ export function ReferenceCalibrationPanel({
   const [knownFeet, setKnownFeet] = useState('3');
   const [source, setSource] = useState<UserMeasurementSource>('user_measured');
   const [label, setLabel] = useState('Reference distance');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     if (!frames.some((frame) => frame.frame_id === activeFrameId)) {
@@ -64,11 +87,17 @@ export function ReferenceCalibrationPanel({
   );
 
   const showErrors = pointA !== null && pointB !== null;
+  const persistedReference = room?.reference_calibration ?? null;
+  const estimation = room?.room_estimation ?? null;
+  const estimateDimensions =
+    estimation?.available && estimation.dimensions ? estimation.dimensions : null;
 
   function handleFrameChange(frameId: string) {
     setActiveFrameId(frameId);
     setPointA(null);
     setPointB(null);
+    setSubmitError(null);
+    setSubmitSuccess(null);
   }
 
   function handleImageClick(point: PixelPoint) {
@@ -81,11 +110,36 @@ export function ReferenceCalibrationPanel({
       setPointA(point);
       setPointB(null);
     }
+    setSubmitError(null);
+    setSubmitSuccess(null);
   }
 
   function resetPoints() {
     setPointA(null);
     setPointB(null);
+    setSubmitError(null);
+    setSubmitSuccess(null);
+  }
+
+  async function handleSubmit() {
+    if (submitting || !validation.ok) return;
+    if (!onSubmitReferenceCalibration) {
+      setSubmitError('Saving a reference calibration is unavailable because no backend handler is connected.');
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+    setSubmitSuccess(null);
+    try {
+      await onSubmitReferenceCalibration(validation.calibration);
+      setSubmitSuccess(
+        'Reference calibration saved. Any room estimate below is an unverified visual estimate; manual confirmation is still required.',
+      );
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const distancePx = pointA && pointB ? pixelDistancePx(pointA, pointB) : null;
@@ -123,7 +177,11 @@ export function ReferenceCalibrationPanel({
               step="0.01"
               inputMode="decimal"
               value={knownFeet}
-              onChange={(event) => setKnownFeet(event.target.value)}
+              onChange={(event) => {
+                setKnownFeet(event.target.value);
+                setSubmitError(null);
+                setSubmitSuccess(null);
+              }}
               data-testid="reference-feet"
             />
             <span>ft</span>
@@ -140,7 +198,10 @@ export function ReferenceCalibrationPanel({
           <select
             id="reference-source"
             value={source}
-            onChange={(event) => setSource(event.target.value as UserMeasurementSource)}
+            onChange={(event) => {
+              setSource(event.target.value as UserMeasurementSource);
+              setSubmitSuccess(null);
+            }}
           >
             <option value="user_measured">user_measured — user measured</option>
             <option value="user_corrected">user_corrected — user corrected</option>
@@ -163,7 +224,7 @@ export function ReferenceCalibrationPanel({
             type="button"
             className="btn btn--ghost btn--small"
             onClick={resetPoints}
-            disabled={!pointA && !pointB}
+            disabled={!pointA && !pointB || submitting}
           >
             Reset points
           </button>
@@ -208,10 +269,27 @@ export function ReferenceCalibrationPanel({
           <pre className="code-block" data-testid="reference-contract">
             {JSON.stringify(validation.calibration, null, 2)}
           </pre>
-          <div className="muted-xs">
-            Draft contract payload only — not persisted. There is no reference-calibration endpoint
-            in the current HTTP API table.
-          </div>
+          {mode === 'live' ? (
+            <div className="form-actions">
+              <button
+                type="button"
+                className="btn btn--primary btn--small"
+                onClick={() => void handleSubmit()}
+                disabled={submitting || !onSubmitReferenceCalibration}
+                data-testid="apply-reference"
+              >
+                {submitting ? 'Saving reference & estimating…' : 'Save reference & estimate'}
+              </button>
+              <span className="muted-xs">
+                PUT /api/rooms/{room?.room_id ?? '{room_id}'}/reference-calibration
+              </span>
+            </div>
+          ) : (
+            <div className="muted-xs">
+              Draft contract payload only — not persisted. Saving requires the FastAPI backend;
+              demo mode only validates locally.
+            </div>
+          )}
         </div>
       ) : (
         showErrors && (
@@ -223,11 +301,111 @@ export function ReferenceCalibrationPanel({
         )
       )}
 
+      {submitError && (
+        <div className="inline-error" role="alert" data-testid="reference-submit-error">
+          {submitError}
+        </div>
+      )}
+
+      {submitSuccess && (
+        <div className="notice notice--info" data-testid="reference-submit-success">
+          {submitSuccess}
+        </div>
+      )}
+
+      {persistedReference && (
+        <div className="form-card" data-testid="persisted-reference">
+          <div className="form-card-title">Stored reference calibration</div>
+          <dl className="kv-list kv-list--compact">
+            <div>
+              <dt>Frame</dt>
+              <dd>{persistedReference.frame_id}</dd>
+            </div>
+            <div>
+              <dt>Known length</dt>
+              <dd>
+                {formatFeet(persistedReference.known_length_m)} (
+                {formatMeters(persistedReference.known_length_m)})
+              </dd>
+            </div>
+            <div>
+              <dt>Provenance</dt>
+              <dd>
+                <ProvenanceBadge source={persistedReference.source} compact />
+              </dd>
+            </div>
+            {persistedReference.label && (
+              <div>
+                <dt>Label</dt>
+                <dd>{persistedReference.label}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      )}
+
+      {estimateDimensions ? (
+        <div className="form-card vision-estimate-card" data-testid="reference-estimate">
+          <div className="form-card-title">
+            Estimated dimensions (unverified visual estimate){' '}
+            <ProvenanceBadge source="vision_estimated" compact />
+          </div>
+          <div className="inline-warning">
+            These values are <code>vision_estimated</code> and <code>verified=false</code>. They
+            never satisfy the scene calibration requirement — confirm them explicitly in the
+            Calibrate tab before generating a scene.
+          </div>
+          <div className="vision-estimate-grid">
+            {DIMENSION_AXES.map(({ key, label: axisLabel }) => {
+              const estimate = estimateDimensions[key];
+              return (
+                <div key={key}>
+                  <div className="muted-xs">{axisLabel}</div>
+                  <div>{formatFeet(estimate.value_m)}</div>
+                  <div className="muted-xs">
+                    ± {formatFeetNonNegative(estimate.uncertainty_m)} ·{' '}
+                    {formatMeters(estimate.value_m)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {typeof estimation?.points_used === 'number' && (
+            <div className="muted-xs">
+              {estimation.points_used} of {estimation.points_total} reconstructed point(s) used.
+            </div>
+          )}
+          {onUseEstimateInCalibration && (
+            <div className="form-actions">
+              <button
+                type="button"
+                className="btn btn--ghost btn--small"
+                onClick={() => onUseEstimateInCalibration(estimateDimensions)}
+                data-testid="use-reference-estimate"
+              >
+                Apply to calibration form (confirm as user)
+              </button>
+            </div>
+          )}
+        </div>
+      ) : estimation && !estimation.available ? (
+        <div className="notice notice--warning" data-testid="reference-estimate-unavailable">
+          <strong>Room estimation unavailable.</strong>{' '}
+          {estimation.error ?? 'No reliable estimate was produced from this reference.'} The
+          reference was still processed; manual dimensions remain required.
+        </div>
+      ) : (
+        <div className="notice notice--muted" data-testid="reference-no-estimate">
+          {mode === 'demo'
+            ? 'No room estimation artifact is present in the demo assets. Saving a reference requires the FastAPI backend.'
+            : 'No room estimate yet. Save a valid two-point reference to request an unverified visual estimate; manual dimensions remain required either way.'}
+        </div>
+      )}
+
       <div className="notice notice--warning">
-        <strong>No estimate generated.</strong> Applying this reference to estimate room dimensions
-        requires the backend reconstruction/estimation API, which is not connected in demo mode.
-        {' '}
-        {knownMeters !== null && `Known length would be ${formatFeet(knownMeters)}.`}
+        <strong>Estimates are unverified.</strong> A single reference measurement is stored as
+        calibration context and is never automatically extrapolated into confirmed dimensions.
+        {knownMeters !== null && ` Known length: ${formatFeet(knownMeters)}.`}
       </div>
     </div>
   );

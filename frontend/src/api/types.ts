@@ -30,7 +30,13 @@ export type RoomStatus =
   | 'ready'
   | 'failed';
 
-export type StageName = 'video' | 'vision' | 'calibration' | 'scene';
+export type StageName =
+  | 'video'
+  | 'vision'
+  | 'reconstruction'
+  | 'estimation'
+  | 'calibration'
+  | 'scene';
 export type StageStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'skipped';
 
 export interface AssetRef {
@@ -192,12 +198,20 @@ export interface ScaleCalibrationRecord {
   endpoint_match_errors_px: [number, number];
 }
 
+export interface PlaneEstimate {
+  normal: [number, number, number];
+  offset: number;
+  inlier_count: number;
+  rms_residual_m: number;
+  role?: string | null;
+}
+
 export interface RoomEstimationResult {
   room_id: string;
   available: boolean;
   dimensions?: EstimatedRoomDimensions | null;
   scale_calibration?: ScaleCalibrationRecord | null;
-  planes: unknown[];
+  planes: PlaneEstimate[];
   points_total: number;
   points_used: number;
   warnings: WarningMessage[];
@@ -212,7 +226,8 @@ export interface SparseReconstructionMetrics {
   median_reprojection_error_px?: number | null;
 }
 
-export interface SparseReconstructionResult {
+/** Compact SfM status embedded in RoomDetail (backend SparseReconstructionSummary). */
+export interface SparseReconstructionSummary {
   room_id: string;
   available: boolean;
   registered_frame_ids: string[];
@@ -222,16 +237,24 @@ export interface SparseReconstructionResult {
   error?: string | null;
 }
 
+/** Full on-disk artifact shape (backend SparseReconstructionResult). */
+export interface SparseReconstructionResult extends SparseReconstructionSummary {
+  intrinsics?: Record<string, unknown> | null;
+  cameras?: unknown[];
+  points?: unknown[];
+  observations?: unknown[];
+}
+
 export interface RoomDetail extends ProcessingState {
   created_at: string;
   video?: VideoMetadata | null;
   video_processing?: VideoProcessingResult | null;
   visual_assets?: VisualAssets | null;
+  sparse_reconstruction?: SparseReconstructionSummary | null;
+  reference_calibration?: ReferenceCalibration | null;
+  room_estimation?: RoomEstimationResult | null;
   calibration?: CalibrationRequest | null;
   scene?: RoomScene | null;
-  /** Optional extras present in some generated artifact sets. */
-  room_estimation?: RoomEstimationResult | null;
-  sparse_reconstruction?: SparseReconstructionResult | null;
 }
 
 export interface HealthResponse {

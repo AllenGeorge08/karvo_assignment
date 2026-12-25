@@ -28,6 +28,9 @@ from app.schemas import (  # noqa: E402
     ScaleCalibrationRecord,
     SparseReconstructionMetrics,
     SparseReconstructionResult,
+    SparseReconstructionSummary,
+    StageName,
+    ErrorCode,
 )
 from app.units import (  # noqa: E402
     FEET_PER_METER,
@@ -215,6 +218,46 @@ def test_sparse_reconstruction_contract() -> None:
         PointObservation(
             frame_id="f1", point_id="p1", x_px=-1, y_px=0, reprojection_error_px=0
         )
+
+
+def test_sparse_reconstruction_summary_and_pipeline_enums() -> None:
+    full = SparseReconstructionResult(
+        room_id="room-1",
+        available=True,
+        intrinsics=CameraIntrinsics(
+            width_px=640,
+            height_px=480,
+            fx_px=500,
+            fy_px=500,
+            cx_px=320,
+            cy_px=240,
+            assumed_horizontal_fov_deg=65,
+        ),
+        registered_frame_ids=["f1", "f2"],
+        cameras=[],
+        points=[],
+        observations=[],
+        metrics=SparseReconstructionMetrics(
+            registered_frames=2,
+            point_count=0,
+            observation_count=0,
+            mean_reprojection_error_px=0.5,
+            median_reprojection_error_px=0.4,
+        ),
+        scale_calibrated=False,
+    )
+    summary = SparseReconstructionSummary.from_result(full)
+    assert summary.room_id == "room-1"
+    assert summary.available is True
+    assert summary.registered_frame_ids == ["f1", "f2"]
+    assert summary.metrics.registered_frames == 2
+    assert summary.scale_calibrated is False
+    with pytest.raises(TypeError):
+        SparseReconstructionSummary.from_result({"room_id": "room-1"})  # type: ignore[arg-type]
+    assert StageName.RECONSTRUCTION.value == "reconstruction"
+    assert StageName.ESTIMATION.value == "estimation"
+    assert ErrorCode.REFERENCE_CALIBRATION_FAILED.value == "REFERENCE_CALIBRATION_FAILED"
+    assert ErrorCode.ROOM_ESTIMATION_FAILED.value == "ROOM_ESTIMATION_FAILED"
 
 
 def test_room_estimation_contract_and_roundtrip() -> None:

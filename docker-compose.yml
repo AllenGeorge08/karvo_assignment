@@ -1,0 +1,56 @@
+# RoomVision local CPU-only Docker Compose deployment.
+#
+#   docker compose up --build
+#   open http://localhost:8080
+#
+# The frontend container serves the built SPA and proxies /api to the backend
+# container on the internal Compose network (same-origin API URLs). Room data
+# is persisted in the named volume `roomvision-storage` mounted at /data.
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: backend
+    container_name: roomvision-backend
+    environment:
+      STORAGE_DIR: /data
+      MAX_VIDEO_SIZE_MB: ${MAX_VIDEO_SIZE_MB:-500}
+      FRAME_INTERVAL_S: ${FRAME_INTERVAL_S:-1.0}
+      MAX_FRAME_WIDTH: ${MAX_FRAME_WIDTH:-1280}
+      MAX_KEYFRAMES: ${MAX_KEYFRAMES:-24}
+      ASSUMED_HORIZONTAL_FOV_DEG: ${ASSUMED_HORIZONTAL_FOV_DEG:-65.0}
+    volumes:
+      - roomvision-storage:/data
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: frontend
+    container_name: roomvision-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${ROOMVISION_PORT:-8080}:80"
+    restart: unless-stopped
+
+volumes:
+  roomvision-storage:

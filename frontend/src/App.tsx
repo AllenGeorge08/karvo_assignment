@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createRoomAdapter, type CalibrationRequest, type RoomDetail } from './api';
-import { CalibrationPanel } from './components/CalibrationPanel';
+import {
+  createRoomAdapter,
+  type CalibrationRequest,
+  type EstimatedRoomDimensions,
+  type ReferenceCalibration,
+  type RoomDetail,
+} from './api';
+import { CalibrationPanel, type EstimateDraftSeed } from './components/CalibrationPanel';
 import { DimensionStrip } from './components/DimensionStrip';
 import { FloorPlan } from './components/FloorPlan';
 import { Header } from './components/Header';
@@ -25,8 +31,10 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [glbBounds, setGlbBounds] = useState<SceneBounds | null>(null);
   const [draftPreview, setDraftPreview] = useState<DimensionDraftPreview | null>(null);
+  const [estimateSeed, setEstimateSeed] = useState<EstimateDraftSeed | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>('calibrate');
   const pollTimer = useRef<number | null>(null);
+  const estimateNonce = useRef(0);
 
   const stopPolling = useCallback(() => {
     if (pollTimer.current !== null) {
@@ -49,6 +57,7 @@ export default function App() {
       setRoom(detail);
       setGlbBounds(null);
       setDraftPreview(null);
+      setEstimateSeed(null);
     } catch (err) {
       setError(
         `Could not load synced demo artifacts. Run "npm run sync-demo" to copy the generated demo-room outputs from backend storage. (${errorMessage(err)})`,
@@ -76,6 +85,7 @@ export default function App() {
         setRoom(detail);
         setGlbBounds(null);
         setDraftPreview(null);
+        setEstimateSeed(null);
         const terminal = new Set(['ready', 'awaiting_calibration', 'failed']);
         if (terminal.has(detail.status)) {
           setLoading(false);
@@ -133,10 +143,12 @@ export default function App() {
         setRoom(calibrated);
         setGlbBounds(null);
         setDraftPreview(null);
+        setEstimateSeed(null);
         const ready = await adapter.generateScene(roomId);
         setRoom(ready);
         setGlbBounds(null);
         setDraftPreview(null);
+        setEstimateSeed(null);
       } catch (err) {
         // Refresh so a backend failed status/error is displayed honestly.
         try {
@@ -152,6 +164,46 @@ export default function App() {
     },
     [adapter, room, stopPolling],
   );
+
+  const handleSubmitReferenceCalibration = useCallback(
+    async (request: ReferenceCalibration) => {
+      if (!room) {
+        throw new Error('No room is loaded; upload a video before saving a reference calibration.');
+      }
+      const roomId = room.room_id;
+      setError(null);
+      try {
+        // A 200 response can still carry room_estimation.available=false; that
+        // is a valid backend outcome surfaced in the panel, not an HTTP error.
+        const updated = await adapter.putReferenceCalibration(roomId, request);
+        setRoom(updated);
+      } catch (err) {
+        try {
+          const refreshed = await adapter.getRoom(roomId);
+          setRoom(refreshed);
+        } catch {
+          // Keep the original error if the room cannot be refreshed.
+        }
+        const message = errorMessage(err);
+        setError(message);
+        throw err;
+      }
+    },
+    [adapter, room],
+  );
+
+  const handleUseEstimateInCalibration = useCallback(
+    (dimensions: EstimatedRoomDimensions) => {
+      estimateNonce.current += 1;
+      setEstimateSeed({ dimensions, nonce: estimateNonce.current });
+      setActiveTab('calibrate');
+    },
+    [],
+  );
+
+  const handleEstimateSeedApplied = useCallback((nonce: number) => {
+    setEstimateSeed((previous) => (previous && previous.nonce === nonce ? null : previous));
+  }, []);
 
   const handleBoundsMeasured = useCallback((bounds: SceneBounds | null) => {
     setGlbBounds(bounds);
@@ -267,11 +319,20 @@ export default function App() {
                 mode={adapter.mode}
                 onDraftPreviewChange={setDraftPreview}
                 onApplyCalibration={handleApplyCalibration}
+                estimateToApply={estimateSeed}
+                onEstimateSeedApplied={handleEstimateSeedApplied}
               />
             )}
             {activeTab === 'frames' &&
               (frames.length > 0 ? (
-                <ReferenceCalibrationPanel frames={frames} selectedFrameIds={selectedFrameIds} />
+                <ReferenceCalibrationPanel
+                  frames={frames}
+                  selectedFrameIds={selectedFrameIds}
+                  room={room}
+                  mode={adapter.mode}
+                  onSubmitReferenceCalibration={handleSubmitReferenceCalibration}
+                  onUseEstimateInCalibration={handleUseEstimateInCalibration}
+                />
               ) : (
                 <div className="empty-state">
                   {loading ? 'Loading frames…' : 'No extracted frames available.'}

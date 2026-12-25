@@ -127,6 +127,8 @@ class RoomStatus(str, Enum):
 class StageName(str, Enum):
     VIDEO = "video"
     VISION = "vision"
+    RECONSTRUCTION = "reconstruction"  # CPU-only sparse SfM
+    ESTIMATION = "estimation"          # reference calibration + room estimate
     CALIBRATION = "calibration"
     SCENE = "scene"
 
@@ -164,11 +166,14 @@ class ErrorCode(str, Enum):
     VIDEO_PROCESSING_FAILED = "VIDEO_PROCESSING_FAILED"
     NO_USABLE_FRAMES = "NO_USABLE_FRAMES"
     VISUAL_PROCESSING_FAILED = "VISUAL_PROCESSING_FAILED"
+    RECONSTRUCTION_FAILED = "RECONSTRUCTION_FAILED"
     ROOM_NOT_FOUND = "ROOM_NOT_FOUND"
     ASSET_NOT_FOUND = "ASSET_NOT_FOUND"
     INVALID_STATE = "INVALID_STATE"
     CALIBRATION_REQUIRED = "CALIBRATION_REQUIRED"
     INVALID_DIMENSIONS = "INVALID_DIMENSIONS"
+    REFERENCE_CALIBRATION_FAILED = "REFERENCE_CALIBRATION_FAILED"
+    ROOM_ESTIMATION_FAILED = "ROOM_ESTIMATION_FAILED"
     SCENE_GENERATION_FAILED = "SCENE_GENERATION_FAILED"
     GLB_EXPORT_FAILED = "GLB_EXPORT_FAILED"
     INTERNAL_ERROR = "INTERNAL_ERROR"
@@ -266,6 +271,129 @@ Rules:
 
 ---
 
+### `reconstruction.py`
+
+Assisted reconstruction, reference calibration and estimation contracts:
+
+```python
+class PixelPoint(BaseModel):
+    x_px: float
+    y_px: float
+
+class ReferenceCalibration(BaseModel):
+    frame_id: str
+    point_a: PixelPoint
+    point_b: PixelPoint
+    known_length_m: float       # > 0; backend/API always meters
+    source: MeasurementSource   # user_measured or user_corrected only
+    label: str | None = None
+
+class CameraIntrinsics(BaseModel):
+    width_px: int
+    height_px: int
+    fx_px: float
+    fy_px: float
+    cx_px: float
+    cy_px: float
+    assumed_horizontal_fov_deg: float
+    note: str | None = None
+
+class CameraPose(BaseModel):
+    frame_id: str
+    rotation: list[list[float]]   # 3x3 world-to-camera
+    translation: tuple[float, float, float]
+    inlier_count: int | None = None
+
+class ReconstructionPoint(BaseModel):
+    point_id: str
+    xyz: tuple[float, float, float]  # arbitrary units until scaled
+
+class PointObservation(BaseModel):
+    frame_id: str
+    point_id: str
+    x_px: float
+    y_px: float
+    reprojection_error_px: float | None = None
+
+class SparseReconstructionMetrics(BaseModel):
+    registered_frames: int
+    point_count: int
+    observation_count: int
+    mean_reprojection_error_px: float | None = None
+    median_reprojection_error_px: float | None = None
+
+class SparseReconstructionResult(BaseModel):
+    room_id: str
+    available: bool
+    intrinsics: CameraIntrinsics | None = None
+    registered_frame_ids: list[str] = []
+    cameras: list[CameraPose] = []
+    points: list[ReconstructionPoint] = []
+    observations: list[PointObservation] = []
+    metrics: SparseReconstructionMetrics
+    scale_calibrated: bool = False
+    warnings: list[WarningMessage] = []
+    error: str | None = None
+
+class SparseReconstructionSummary(BaseModel):
+    # compact status embedded in RoomDetail; full cloud stored on disk
+    room_id: str
+    available: bool
+    registered_frame_ids: list[str] = []
+    metrics: SparseReconstructionMetrics
+    scale_calibrated: bool = False
+    warnings: list[WarningMessage] = []
+    error: str | None = None
+
+class ScaleCalibrationRecord(BaseModel):
+    reference: ReferenceCalibration
+    scale_factor: float
+    unscaled_distance: float
+    matched_point_ids: tuple[str, str]
+    endpoint_match_errors_px: tuple[float, float]
+
+class PlaneEstimate(BaseModel):
+    normal: tuple[float, float, float]
+    offset: float
+    inlier_count: int
+    rms_residual_m: float
+    role: str | None = None
+
+class DimensionEstimate(BaseModel):
+    value_m: float                         # > 0
+    source: Literal["vision_estimated"]
+    uncertainty_m: float
+    verified: Literal[False] = False
+    note: str | None = None
+
+class EstimatedRoomDimensions(BaseModel):
+    width: DimensionEstimate
+    length: DimensionEstimate
+    height: DimensionEstimate
+
+class RoomEstimationResult(BaseModel):
+    room_id: str
+    available: bool
+    dimensions: EstimatedRoomDimensions | None = None
+    scale_calibration: ScaleCalibrationRecord | None = None
+    planes: list[PlaneEstimate] = []
+    points_total: int = 0
+    points_used: int = 0
+    warnings: list[WarningMessage] = []
+    error: str | None = None
+```
+
+Rules:
+- SfM output is unscaled in arbitrary units; no metric values are invented.
+- A single `ReferenceCalibration` gives one scale factor; it never establishes all
+  three dimensions and never marks an estimate as user-verified.
+- `RoomEstimationResult.available=false` means no defensible estimate was produced;
+  callers fall back to manual user-confirmed dimensions.
+- Estimated dimensions are always `vision_estimated` and `verified=false`, with
+  explicit plane-residual uncertainty.
+
+---
+
 ### `geometry.py`
 
 Calibration and scene contracts:
@@ -320,6 +448,9 @@ class RoomDetail(ProcessingState):
     video: VideoMetadata | None = None
     video_processing: VideoProcessingResult | None = None
     visual_assets: VisualAssets | None = None
+    sparse_reconstruction: SparseReconstructionSummary | None = None
+    reference_calibration: ReferenceCalibration | None = None
+    room_estimation: RoomEstimationResult | None = None
     calibration: CalibrationRequest | None = None
     scene: RoomScene | None = None
 
@@ -343,6 +474,7 @@ Base path: `/api`. All non-2xx responses use `ErrorResponse`.
 | `GET` | `/api/rooms/{room_id}` | — | `200 RoomDetail` | 404 `ROOM_NOT_FOUND` |
 | `GET` | `/api/rooms/{room_id}/status` | — | `200 ProcessingState` | 404 `ROOM_NOT_FOUND` |
 | `GET` | `/api/rooms/{room_id}/assets/{relative_path:path}` | — | `200` file bytes | 404 `ASSET_NOT_FOUND` (must reject path traversal) |
+| `PUT` | `/api/rooms/{room_id}/reference-calibration` | `ReferenceCalibration` | `200 RoomDetail` (reference saved, `room_estimation` populated; `available=false` is still 200) | 404 `ROOM_NOT_FOUND`, 409 `INVALID_STATE` (state or reconstruction unavailable), 422 `CALIBRATION_REQUIRED`/`VALIDATION_ERROR`/`INVALID_DIMENSIONS` (reference rejected and not persisted) |
 | `PUT` | `/api/rooms/{room_id}/calibration` | `CalibrationRequest` | `200 RoomDetail` (`status=awaiting_calibration`, previous scene invalidated) | 404 `ROOM_NOT_FOUND`, 409 `INVALID_STATE`, 422 `INVALID_DIMENSIONS`, 422 `VALIDATION_ERROR` |
 | `POST` | `/api/rooms/{room_id}/scene` | empty body | `200 RoomDetail` or `RoomScene` after generation (`status=ready`) | 404 `ROOM_NOT_FOUND`, 409 `CALIBRATION_REQUIRED`, 409 `INVALID_STATE`, 500 `SCENE_GENERATION_FAILED`, 500 `GLB_EXPORT_FAILED` |
 | `GET` | `/api/rooms/{room_id}/scene` | — | `200 RoomScene` | 404 `ROOM_NOT_FOUND`, 409 `INVALID_STATE` if not ready |
@@ -359,12 +491,15 @@ Base path: `/api`. All non-2xx responses use `ErrorResponse`.
 
 ```
 storage/rooms/{room_id}/
-  room.json                 # persisted RoomDetail state
+  room.json                                # persisted RoomDetail state
   video.<ext>
   frames/
   vision/
+  sparse_reconstruction.json               # unscaled SfM result (arbitrary units)
+  sparse_reconstruction_calibrated.json    # scaled by latest valid reference
+  room_estimation.json                     # latest RoomEstimationResult
   scene/room.glb
-  scene/textures/           # optional wall textures
+  scene/textures/                          # optional wall textures
 ```
 
 ### Service Boundaries
@@ -372,6 +507,12 @@ storage/rooms/{room_id}/
 - Video service consumes the uploaded video path and returns `VideoProcessingResult`.
 - Vision service consumes `selected_frames` from `VideoProcessingResult` and returns
   `VisualAssets`.
+- Sparse SfM service consumes keyframes and returns `SparseReconstructionResult`
+  (unscaled). Its failure is non-fatal; the room still reaches
+  `awaiting_calibration` with manual dimensions available.
+- Reference calibration/estimation consumes an unscaled reconstruction and one
+  `ReferenceCalibration`; it computes one scale factor and returns
+  `RoomEstimationResult`. No estimation is run without a valid reference.
 - Geometry service consumes `CalibrationRequest` plus optional `VisualAssets`/frame
   references and returns `RoomScene`, having written and reload-validated the GLB.
 - Frontend consumes only these HTTP contracts; API calls stay outside presentation
@@ -402,6 +543,14 @@ reported without stalling the room.
 - Vision failure, insufficient overlap, or low texture: vision stage fails/completes with
   warnings, `visual_assets.available=false`; room still advances to
   `awaiting_calibration`; geometry uses neutral fallback materials.
+- Sparse reconstruction failure: reconstruction stage fails with
+  `RECONSTRUCTION_FAILED`; room still advances to `awaiting_calibration`; reference
+  calibration is rejected with `409 INVALID_STATE` and manual dimensions remain.
+- Reference calibration: allowed in `awaiting_calibration` or `ready`. Invalid
+  references are rejected and never persisted. A valid reference reruns estimation;
+  an unavailable estimate is reported as `room_estimation.available=false` with an
+  `estimation` stage failure (`ROOM_ESTIMATION_FAILED`) without blocking manual
+  calibration. Estimates never satisfy the scene calibration requirement.
 - Corrupt video or no usable frames: room becomes `failed` with `VIDEO_UNREADABLE` or
   `NO_USABLE_FRAMES`.
 - `PUT /calibration` is allowed in `awaiting_calibration` or `ready`. It clears the
@@ -457,6 +606,7 @@ reported without stalling the room.
 - `FRAME_INTERVAL_S`
 - `MAX_FRAME_WIDTH`
 - `MAX_KEYFRAMES`
+- `ASSUMED_HORIZONTAL_FOV_DEG` (default `65.0`, passed to sparse SfM intrinsics)
 - `CORS_ORIGINS` (for local Vite development server)
 
 ### Docker
