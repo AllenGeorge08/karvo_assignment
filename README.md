@@ -131,6 +131,32 @@ Use `glbgenerationscript.ipynb` in Google Colab.
 The notebook uses `depth-anything/DA3NESTED-GIANT-LARGE-1.1`, which has a
 non-commercial license.
 
+### How the notebook makes the GLB
+
+The notebook does **not** build walls or a solid room mesh. It makes a colored
+point cloud.
+
+1. It splits the video into equal parts and keeps the sharpest frame from each
+   part.
+2. It asks Depth Anything 3 to estimate how far away each pixel is, how much to
+   trust that estimate, and where the camera was pointing.
+3. For each trusted pixel, it starts a line out from the camera through that
+   pixel, stops the line at the estimated distance, and places a point there.
+4. The point keeps the original pixel color.
+5. All points are placed into one shared 3D scene and rotated so the model is
+   upright.
+6. If there are too many points, it randomly keeps a fixed maximum number. The
+   notebook keeps up to 1,500,000 points.
+7. The result is saved as `scene.glb`.
+
+What this means in practice:
+
+- The GLB is made of many colored dots, not flat wall surfaces.
+- Walls, floor, ceiling, and objects are not labeled separately.
+- Overlapping video frames can produce overlapping points.
+- The output can be opened and viewed, but it is not a measured or cleaned room
+  model.
+
 ## Upload a GLB
 
 1. Start the viewer:
